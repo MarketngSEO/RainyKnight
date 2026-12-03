@@ -18,6 +18,8 @@ import {
   Coffee,
   Eye,
   Flame,
+  MapPin,
+  Train,
 } from 'lucide-react';
 import { CHARACTER_TEMPLATES, TownConfig, WEATHER_PRESETS } from '../data/townData';
 import type {
@@ -48,6 +50,7 @@ interface SimulatorDeckProps {
   selectedCharId: string | null;
   selectedShelterId: string | null;
   onTownChange: (townId: TownId) => void;
+  onOpenMapsTab: () => void;
   onWeatherChange: (weather: WeatherMode) => void;
   onWindChange: (windX: number) => void;
   onRainDensityChange: (scale: number) => void;
@@ -94,7 +97,7 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
   rainDensityScale,
   crowdMode,
   interiorView,
-  coffeeCamMode,
+  coffeeCamMode: _coffeeCamMode,
   simSpeed,
   audioEnabled,
   audioVolume,
@@ -103,6 +106,7 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
   selectedCharId,
   selectedShelterId,
   onTownChange,
+  onOpenMapsTab,
   onWeatherChange,
   onWindChange,
   onRainDensityChange,
@@ -137,10 +141,12 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
       selectedChar.kind === 'couple' ||
       selectedChar.kind === 'sleeper');
 
+  const trashCanShelter = town.shelters.find((s) => s.kind === 'trash_can') ?? town.shelters[0] ?? null;
+
   return (
-    <section aria-label="Simulation Controls" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <section aria-label="Simulation Controls" className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
       {/* Left Column: Town, Rain, Crowd & Interior Views (4 cols) */}
-      <div className="lg:col-span-4 flex flex-col gap-4 rounded-xl border border-slate-800 bg-[#111824] p-5">
+      <div className="lg:col-span-4 flex flex-col gap-4 rounded-xl border border-slate-800 bg-[#111824] p-4 sm:p-5">
         <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
           <div>
             <h2 className="text-base font-semibold text-slate-100">Weather, Crowd & Views</h2>
@@ -164,6 +170,20 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
         </div>
 
         <div className="grid grid-cols-2 gap-2">
+          <div className="col-span-2 flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-400">
+              {town.hasCoffeeShop ? 'Coffee Shop Towns' : 'Train Station Districts · No Coffee'}
+            </span>
+            <button
+              type="button"
+              onClick={onOpenMapsTab}
+              className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-[#0B1018] px-2 py-1 text-xs font-medium text-amber-300 hover:border-amber-500/60 whitespace-nowrap"
+            >
+              <MapPin className="h-3 w-3 shrink-0" />
+              <span>Maps Tab</span>
+            </button>
+          </div>
+
           <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#0B1018] p-1 border border-slate-800 col-span-2">
             {(
               [
@@ -171,13 +191,15 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
                 { id: 'japan_town', label: 'Japan Town · Night' },
                 { id: 'harbor_pier', label: 'Harbor Pier · Fog' },
                 { id: 'metro_overpass', label: 'Metro Overpass · Rain' },
+                { id: 'old_market', label: 'Old Market · Twilight' },
+                { id: 'hillside_station', label: 'Hillside Rail · Night' },
               ] as const
             ).map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => onTownChange(opt.id)}
-                className={`rounded-md px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`min-h-[34px] rounded-md px-2 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
                   townId === opt.id
                     ? 'bg-slate-800 text-amber-300 shadow-sm'
                     : 'text-slate-400 hover:text-slate-200'
@@ -186,31 +208,79 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
                 {opt.label}
               </button>
             ))}
+
+            <div className="col-span-2 mt-1 border-t border-slate-800/80 pt-1 text-[10px] font-medium uppercase tracking-wider text-sky-300/80 px-1">
+              Train Station Districts · No Coffee Shop
+            </div>
+
+            {(
+              [
+                { id: 'iron_junction', label: 'Iron Junction · Depot' },
+                { id: 'pinewood_depot', label: 'Pinewood · Rail Shed' },
+                { id: 'subterranean_terminal', label: 'Subterranean · Metro' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onTownChange(opt.id)}
+                className={`min-h-[34px] rounded-md px-2 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                  opt.id === 'subterranean_terminal' ? 'col-span-2' : ''
+                } ${
+                  townId === opt.id
+                    ? 'bg-slate-800 text-sky-300 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (interiorView === 'coffee_shop') {
-                onInteriorViewChange('street');
-              } else {
-                onCoffeeCamModeChange('mug_closeup');
-                onInteriorViewChange('coffee_shop');
+          {town.hasCoffeeShop ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (interiorView === 'coffee_shop') {
+                  onInteriorViewChange('street');
+                } else {
+                  onCoffeeCamModeChange('mug_closeup');
+                  onInteriorViewChange('coffee_shop');
+                }
+              }}
+              className={`col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                interiorView === 'coffee_shop'
+                  ? 'border-amber-500 bg-amber-500 text-slate-950 font-semibold'
+                  : 'border-slate-700 bg-[#0B1018] text-amber-200 hover:border-amber-500/60'
+              }`}
+            >
+              <Coffee className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {interiorView === 'coffee_shop'
+                  ? 'Coffee Mug View · Step Outside'
+                  : 'Hot Coffee Mug View (Coffee Shop)'}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                onInteriorViewChange(interiorView === 'train_station' ? 'street' : 'train_station')
               }
-            }}
-            className={`col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
-              interiorView === 'coffee_shop'
-                ? 'border-amber-500 bg-amber-500 text-slate-950 font-semibold'
-                : 'border-slate-700 bg-[#0B1018] text-amber-200 hover:border-amber-500/60'
-            }`}
-          >
-            <Coffee className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              {interiorView === 'coffee_shop'
-                ? 'Coffee Mug View · Step Outside'
-                : 'Hot Coffee Mug View (Coffee Shop)'}
-            </span>
-          </button>
+              className={`col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                interiorView === 'train_station'
+                  ? 'border-sky-400 bg-sky-400 text-slate-950 font-semibold'
+                  : 'border-slate-700 bg-[#0B1018] text-sky-200 hover:border-sky-400/60'
+              }`}
+            >
+              <Train className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {interiorView === 'train_station'
+                  ? 'Station Hall View · Step Outside'
+                  : `Train Station Hall View (${town.trainStationName ?? 'Station'})`}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -480,7 +550,15 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
                     </span>
                     {char.isSmoking && <span className="text-orange-300/90"> · Smoking</span>}
                     <span aria-hidden="true"> · </span>
-                    <span>{shelterName ? `In ${shelterName}` : 'On street'}</span>
+                    <span>
+                      {char.insideBuilding === 'coffee_shop'
+                        ? `Inside ${town.coffeeShopName}`
+                        : char.insideBuilding === 'train_station'
+                          ? `Inside ${town.trainStationName ?? 'Train Station'}`
+                          : shelterName
+                            ? `In ${shelterName}`
+                            : 'On street'}
+                    </span>
                   </div>
                 </div>
                 <div className="shrink-0 pl-2 text-right font-mono-tabular text-xs text-slate-300">
@@ -566,14 +644,16 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onSendSelectedToShelter('shelter_trash_can')}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/70 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-amber-500/50 hover:text-amber-200 whitespace-nowrap"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Go Inside Trash Can</span>
-              </button>
+              {trashCanShelter && (
+                <button
+                  type="button"
+                  onClick={() => onSendSelectedToShelter(trashCanShelter.id)}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/70 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-amber-500/50 hover:text-amber-200 whitespace-nowrap"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Go Inside Trash Can</span>
+                </button>
+              )}
 
               {selectedChar.stayPut && (
                 <button
@@ -590,10 +670,10 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
         )}
       </div>
 
-      {/* Right Column: Six Unlit Shelters Placement & Inspector (4 cols) */}
-      <div className="lg:col-span-4 flex flex-col gap-4 rounded-xl border border-slate-800 bg-[#111824] p-5">
+      {/* Right Column: Map Shelters Placement & Inspector (4 cols) */}
+      <div className="lg:col-span-4 flex flex-col gap-4 rounded-xl border border-slate-800 bg-[#111824] p-4 sm:p-5">
         <div className="border-b border-slate-800/80 pb-3">
-          <h2 className="text-base font-semibold text-slate-100">Six Unlit Shelters</h2>
+          <h2 className="text-base font-semibold text-slate-100">Map Unlit Shelters</h2>
           <p className="mt-0.5 text-xs text-slate-400">
             Click a shelter to inspect or send {selectedChar ? selectedChar.name : 'character'} to stay
           </p>

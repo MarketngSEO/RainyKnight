@@ -81,7 +81,17 @@ export function drawSkyAndDistantSkyline(
         ? '#0E1926'
         : town.id === 'metro_overpass'
           ? '#111622'
-          : '#080F1D';
+          : town.id === 'old_market'
+            ? '#131826'
+            : town.id === 'hillside_station'
+              ? '#0A1220'
+              : town.id === 'iron_junction'
+                ? '#0B0F18'
+                : town.id === 'pinewood_depot'
+                  ? '#0D1B26'
+                  : town.id === 'subterranean_terminal'
+                    ? '#09101E'
+                    : '#080F1D';
   const cloudMid =
     town.id === 'junky_town'
       ? '#172235'
@@ -89,7 +99,17 @@ export function drawSkyAndDistantSkyline(
         ? '#172638'
         : town.id === 'metro_overpass'
           ? '#1A2132'
-          : '#0E172A';
+          : town.id === 'old_market'
+            ? '#1B2234'
+            : town.id === 'hillside_station'
+              ? '#111C30'
+              : town.id === 'iron_junction'
+                ? '#151C2B'
+                : town.id === 'pinewood_depot'
+                  ? '#172C3B'
+                  : town.id === 'subterranean_terminal'
+                    ? '#111B30'
+                    : '#0E172A';
   const cloudRim = flashAlpha > 0.15 ? '#94A3B8' : '#293B54';
   for (let i = -1; i < 5; i++) {
     const cx = i * 220 - (cloudShift % 220) - (Math.floor(camX * 0.12) % 220);
@@ -142,7 +162,17 @@ export function drawSkyAndDistantSkyline(
           ? '#0F1A27'
           : town.id === 'metro_overpass'
             ? '#121722'
-            : '#0A101B';
+            : town.id === 'old_market'
+              ? '#151B28'
+              : town.id === 'hillside_station'
+                ? '#0D1524'
+                : town.id === 'iron_junction'
+                  ? '#121722'
+                  : town.id === 'pinewood_depot'
+                    ? '#11202B'
+                    : town.id === 'subterranean_terminal'
+                      ? '#0C1422'
+                      : '#0A101B';
 
   if (town.hasHarborHorizon) {
     // Distant dark harbor bay, cargo cranes, lighthouse beacon & coastal mist
@@ -188,6 +218,96 @@ export function drawSkyAndDistantSkyline(
     // Sea mist band
     ctx.fillStyle = 'rgba(148, 178, 204, 0.16)';
     ctx.fillRect(0, skyBottom - 44, VIEW_WIDTH, 44);
+  } else if (town.hasForestHorizon) {
+    // Layered misty evergreen pine ridges & timber watchtower silhouette
+    const fShift = Math.floor(camX * 0.16);
+    for (let i = -1; i < 16; i++) {
+      const tx = i * 56 - (fShift % 56);
+      const th = 72 + ((i * 23) % 44);
+      for (let tier = 0; tier < 4; tier++) {
+        const ty = skyBottom - th + tier * 15;
+        const tw = 16 + tier * 11;
+        px(ctx, tx + 24 - Math.floor(tw / 2), ty, tw, 15, '#0B1720');
+      }
+      px(ctx, tx + 22, skyBottom - 18, 4, 18, '#081016');
+    }
+    const nearPineShift = Math.floor(camX * 0.28);
+    for (let i = -1; i < 14; i++) {
+      const tx = i * 68 - (nearPineShift % 68) + 18;
+      const th = 54 + ((i * 17) % 30);
+      for (let tier = 0; tier < 3; tier++) {
+        const ty = skyBottom - th + tier * 14;
+        const tw = 14 + tier * 10;
+        px(ctx, tx + 20 - Math.floor(tw / 2), ty, tw, 14, '#0F212D');
+      }
+    }
+    ctx.fillStyle = 'rgba(167, 201, 219, 0.17)';
+    ctx.fillRect(0, skyBottom - 40, VIEW_WIDTH, 40);
+  } else if (town.hasMountainHorizon) {
+    const mShift = Math.floor(camX * 0.16);
+    for (let i = -1; i < 6; i++) {
+      const mx = i * 210 - (mShift % 210);
+      const peakH = 128 + ((i * 31) % 44);
+      for (let row = 0; row < peakH; row += 3) {
+        const w = Math.floor((row / peakH) * 230);
+        px(ctx, mx + 105 - Math.floor(w / 2), skyBottom - peakH + row, w, 3, '#0A1220');
+      }
+      px(ctx, mx + 99, skyBottom - peakH, 12, 3, flashAlpha > 0.2 ? '#475569' : '#18263D');
+    }
+    for (let i = -1; i < 7; i++) {
+      const hx = i * 165 - (parallaxX % 165);
+      const hh = 78 + ((i * 19) % 30);
+      for (let row = 0; row < hh; row += 3) {
+        const w = Math.floor((row / hh) * 185);
+        px(ctx, hx + 90 - Math.floor(w / 2), skyBottom - hh + row, w, 3, '#0D1728');
+      }
+      px(ctx, hx + 64, skyBottom - 36, 4, 5, '#F59E0B');
+      px(ctx, hx + 72, skyBottom - 36, 4, 5, '#FBBF24');
+      px(ctx, hx + 112, skyBottom - 44, 4, 5, '#D97706');
+    }
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx.fillRect(0, skyBottom - 42, VIEW_WIDTH, 42);
+  } else if (town.hasCanalHorizon) {
+    // Dark canal water basin, arched iron canal bridge & distant waterfront spires
+    const canalTop = skyBottom - 48;
+    for (let i = 0; i < 12; i++) {
+      const bx = i * 140 - (parallaxX % 140) - 30;
+      const bh = 88 + ((i * 29) % 58);
+      px(ctx, bx, canalTop - bh, 92, bh, farColor);
+      px(ctx, bx + 18, canalTop - bh + 18, 5, 7, '#B4761A');
+      px(ctx, bx + 54, canalTop - bh + 32, 5, 7, '#9A5B13');
+    }
+    px(ctx, 0, canalTop, VIEW_WIDTH, 48, '#07111D');
+    px(ctx, 0, canalTop, VIEW_WIDTH, 2, '#1D334D');
+    for (let rx = 18; rx < VIEW_WIDTH; rx += 54) {
+      const shimmer = Math.round(Math.sin(timeSec * 2.5 + rx) * 2);
+      px(ctx, rx + shimmer, canalTop + 10, 22, 1, '#D97706');
+      px(ctx, rx + 12 - shimmer, canalTop + 22, 16, 1, '#38BDF8');
+    }
+    // Arched iron canal bridge silhouette
+    for (let bx = 80; bx < VIEW_WIDTH; bx += 360) {
+      const sx = bx - (Math.floor(camX * 0.32) % 360);
+      px(ctx, sx, canalTop - 16, 140, 6, '#0A101A');
+      px(ctx, sx + 12, canalTop - 10, 12, 16, '#0A101A');
+      px(ctx, sx + 116, canalTop - 10, 12, 16, '#0A101A');
+      px(ctx, sx + 4, canalTop - 20, 132, 2, '#24344D');
+    }
+  } else if (town.hasRailYardHorizon) {
+    // Industrial ironworks smokestacks, freight cranes & signal gantries
+    for (let i = 0; i < 12; i++) {
+      const fx = i * 145 - (parallaxX % 145) - 20;
+      const fh = 84 + ((i * 31) % 60);
+      px(ctx, fx, skyBottom - fh, 86, fh, farColor);
+      px(ctx, fx + 12, skyBottom - fh - 38, 9, 38, '#0D1119');
+      px(ctx, fx + 34, skyBottom - fh - 48, 8, 48, '#0D1119');
+      if (Math.sin(timeSec * 2.0 + i) > 0) {
+        px(ctx, fx + 36, skyBottom - fh - 51, 4, 2, '#EF4444');
+      }
+      for (let wy = skyBottom - fh + 16; wy < skyBottom - 24; wy += 20) {
+        px(ctx, fx + 14, wy, 10, 6, '#9A5B13');
+        px(ctx, fx + 52, wy, 10, 6, '#B45309');
+      }
+    }
   } else {
     for (let i = 0; i < 16; i++) {
       const bx = i * 130 - (parallaxX % 130) - 60;
@@ -199,6 +319,16 @@ export function drawSkyAndDistantSkyline(
       if (town.id === 'japan_town') {
         px(ctx, bx - 6, by, bw + 12, 7, farColor);
         px(ctx, bx + 6, by - 7, bw - 12, 7, farColor);
+      } else if (town.hasClocktowerHorizon && i % 4 === 2) {
+        const tx = bx + Math.floor(bw / 2) - 16;
+        const ty = by - 58;
+        px(ctx, tx, ty, 32, 58, farColor);
+        px(ctx, tx + 6, ty - 22, 20, 22, farColor);
+        px(ctx, tx + 13, ty - 38, 6, 16, farColor);
+        px(ctx, tx + 7, ty + 10, 18, 18, '#090C11');
+        px(ctx, tx + 9, ty + 12, 14, 14, '#FDE68A');
+        px(ctx, tx + 15, ty + 14, 2, 6, '#1E293B');
+        px(ctx, tx + 15, ty + 19, 5, 2, '#1E293B');
       } else if (i % 3 === 0) {
         px(ctx, bx + Math.floor(bw / 2), by - 20, 2, 20, farColor);
         if (Math.sin(timeSec * 2.2 + i) > 0.2) {
@@ -221,7 +351,6 @@ export function drawSkyAndDistantSkyline(
     const railY = Math.round(skyBottom * 0.56);
     const overpassParallax = Math.floor(camX * 0.55);
 
-    // Concrete piers descending behind street buildings
     for (let pxWorld = 40; pxWorld < 2200; pxWorld += 210) {
       const sx = pxWorld - overpassParallax;
       if (sx < -40 || sx > VIEW_WIDTH + 40) continue;
@@ -230,7 +359,6 @@ export function drawSkyAndDistantSkyline(
       px(ctx, sx - 6, railY + 12, 30, 6, '#151D2B');
     }
 
-    // Animated passing metro train with warm windows & wet roof gleam
     const trainCycle = (timeSec * 125) % (VIEW_WIDTH + 540);
     const trainX = Math.round(trainCycle - 320);
     for (let car = 0; car < 3; car++) {
@@ -246,13 +374,30 @@ export function drawSkyAndDistantSkyline(
       }
     }
 
-    // Steel truss girder rail deck
     px(ctx, 0, railY + 2, VIEW_WIDTH, 12, '#090D14');
     px(ctx, 0, railY + 3, VIEW_WIDTH, 2, '#334155');
     px(ctx, 0, railY + 12, VIEW_WIDTH, 2, '#1E293B');
     for (let tx = -(overpassParallax % 24); tx < VIEW_WIDTH + 24; tx += 24) {
       px(ctx, tx, railY + 4, 2, 8, '#1B2536');
       px(ctx, tx + 10, railY + 5, 3, 6, '#0E141F');
+    }
+  } else if (town.hasPassingTrain) {
+    // Low railway embankment behind background buildings for ground rail station districts
+    const railY = skyBottom - 26;
+    px(ctx, 0, railY + 2, VIEW_WIDTH, 24, '#090D14');
+    px(ctx, 0, railY + 2, VIEW_WIDTH, 2, '#2B3A4D');
+    const trainCycle = (timeSec * 105) % (VIEW_WIDTH + 640);
+    const trainX = Math.round(trainCycle - 380);
+    for (let car = 0; car < 4; car++) {
+      const cx = trainX + car * 92;
+      if (cx > VIEW_WIDTH + 20 || cx + 88 < -20) continue;
+      px(ctx, cx, railY - 18, 86, 20, '#080B10');
+      px(ctx, cx + 1, railY - 17, 84, 18, '#1B2432');
+      px(ctx, cx + 1, railY - 17, 84, 2, '#475569');
+      for (let w = 0; w < 4; w++) {
+        px(ctx, cx + 10 + w * 18, railY - 13, 11, 7, '#F59E0B');
+        px(ctx, cx + 12 + w * 18, railY - 12, 7, 5, '#FEF3C7');
+      }
     }
   }
 
@@ -376,6 +521,8 @@ export function drawBuildings(
 
     if (b.isCoffeeShop) {
       drawCoffeeShopStorefront(ctx, screenX, b, timeSec, coffeeShopHovered);
+    } else if (b.isTrainStation) {
+      drawTrainStationFacade(ctx, screenX, b, timeSec, coffeeShopHovered);
     } else {
       if (b.hasAwning && b.awningColor) {
         const ay = GROUND_Y - 84;
@@ -550,56 +697,175 @@ function drawCoffeeShopStorefront(
   timeSec: number,
   hovered: boolean
 ) {
-  const gx = screenX + 39;
-  const gw = b.width - 78;
-  const gy = GROUND_Y - 78;
+  const gx = screenX + 34;
+  const gw = b.width - 68;
+  const gy = GROUND_Y - 84;
 
-  px(ctx, gx - 3, gy - 3, gw + 6, 81, hovered ? '#FBBF24' : '#090D14');
-  px(ctx, gx, gy, gw, 78, '#78350F');
-  px(ctx, gx + 3, gy + 3, gw - 6, 72, '#D97706');
-  px(ctx, gx + 6, gy + 6, gw - 12, 66, '#F59E0B');
+  // Rich cast-iron & dark mahogany architectural storefront frame (replaces flat orange box)
+  px(ctx, gx - 4, gy - 3, gw + 8, 87, hovered ? '#FBBF24' : '#090C11');
+  px(ctx, gx - 2, gy, gw + 4, 84, '#1B110C');
+  // Base wooden wainscot stall-riser panels under the café glass
+  px(ctx, gx + 4, gy + 64, gw - 8, 20, '#2B1B12');
+  px(ctx, gx + 8, gy + 67, Math.floor(gw * 0.28), 13, '#170E09');
+  px(ctx, gx + Math.floor(gw * 0.65), gy + 67, Math.floor(gw * 0.27), 13, '#170E09');
 
-  for (let lx = gx + 33; lx < gx + gw - 24; lx += 50) {
-    px(ctx, lx, gy + 3, 2, 12, '#291808');
-    px(ctx, lx - 3, gy + 15, 8, 4, '#FEF08A');
+  // Atmospheric shadowed espresso room interior seen behind plate glass
+  const winW = gw - 12;
+  px(ctx, gx + 6, gy + 4, winW, 60, '#24140B');
+  px(ctx, gx + 8, gy + 6, winW - 4, 56, '#3B2010');
+  // Soft amber ceiling light pool on back espresso wall (not overpowering!)
+  px(ctx, gx + 14, gy + 10, winW - 16, 36, '#6B3614');
+  // Chalkboard menu on back cafe wall
+  px(ctx, gx + Math.floor(gw * 0.44), gy + 12, 34, 18, '#0F1714');
+  px(ctx, gx + Math.floor(gw * 0.44) + 2, gy + 14, 30, 2, '#94A3B8');
+  px(ctx, gx + Math.floor(gw * 0.44) + 2, gy + 19, 22, 2, '#CBD5E1');
+  px(ctx, gx + Math.floor(gw * 0.44) + 2, gy + 24, 26, 2, '#FDE68A');
+
+  // Back espresso counter + brass & chrome espresso machine + ceramic cups
+  px(ctx, gx + 12, gy + 42, Math.floor(gw * 0.52), 20, '#23130A');
+  px(ctx, gx + 12, gy + 42, Math.floor(gw * 0.52), 2, '#78482A');
+  px(ctx, gx + 20, gy + 31, 18, 11, '#334155');
+  px(ctx, gx + 22, gy + 32, 14, 4, '#CBD5E1');
+  px(ctx, gx + 24, gy + 38, 3, 3, '#FEF3C7');
+  px(ctx, gx + 31, gy + 38, 3, 3, '#FEF3C7');
+
+  // Warm Edison filament pendants casting gentle pools inside
+  for (const lx of [gx + 34, gx + Math.floor(gw * 0.46), gx + gw - 34]) {
+    px(ctx, lx, gy + 4, 1, 11, '#1A110C');
+    px(ctx, lx - 3, gy + 15, 7, 4, '#090C11');
+    px(ctx, lx - 2, gy + 17, 5, 4, '#FDE68A');
   }
-  px(ctx, gx + 15, gy + 51, gw - 30, 27, '#451A03');
-  px(ctx, gx + 42, gy + 36, 7, 7, '#291509');
-  px(ctx, gx + 40, gy + 43, 11, 10, '#1C0E06');
-  px(ctx, gx + 132, gy + 34, 7, 7, '#291509');
-  px(ctx, gx + 130, gy + 41, 11, 11, '#1C0E06');
-  px(ctx, gx + Math.floor(gw * 0.35), gy, 3, 78, '#1E140E');
-  px(ctx, gx + Math.floor(gw * 0.7), gy, 3, 78, '#1E140E');
 
-  const ay = gy - 15;
-  px(ctx, gx - 10, ay - 1, gw + 20, 17, '#090C11');
-  px(ctx, gx - 9, ay, gw + 18, 13, '#451A03');
-  for (let sx = gx - 6; sx < gx + gw + 9; sx += 15) {
-    px(ctx, sx, ay, 7, 13, '#7C2D12');
+  // Subtle rim-lit seated coffee drinkers by the glass window
+  px(ctx, gx + 48, gy + 35, 6, 6, '#3B2316');
+  px(ctx, gx + 46, gy + 41, 10, 12, '#22140C');
+  px(ctx, gx + 57, gy + 46, 5, 4, '#E7E5E4');
+
+  // Mahogany & iron entrance door on right third with glowing window pane & brass handle
+  const doorX = gx + Math.floor(gw * 0.68);
+  const doorW = 30;
+  px(ctx, doorX, gy + 6, doorW, 78, '#090C11');
+  px(ctx, doorX + 2, gy + 8, doorW - 4, 76, '#2D1B11');
+  px(ctx, doorX + 5, gy + 12, doorW - 10, 36, '#B45309');
+  px(ctx, doorX + 7, gy + 14, doorW - 14, 32, '#F59E0B');
+  px(ctx, doorX + doorW - 7, gy + 48, 3, 5, '#FBBF24');
+
+  // Crisp window mullions & diagonal rain glass specular reflection
+  px(ctx, gx + Math.floor(gw * 0.34), gy + 2, 4, 82, '#1A110C');
+  px(ctx, gx + Math.floor(gw * 0.66), gy + 2, 4, 82, '#1A110C');
+  ctx.fillStyle = 'rgba(186, 230, 253, 0.12)';
+  ctx.beginPath();
+  ctx.moveTo(gx + 14, gy + 6);
+  ctx.lineTo(gx + 36, gy + 6);
+  ctx.lineTo(gx + 18, gy + 62);
+  ctx.lineTo(gx + 8, gy + 62);
+  ctx.closePath();
+  ctx.fill();
+
+  // Heavy ribbed striped café canopy awning + wet dripping droplets
+  const ay = gy - 16;
+  px(ctx, gx - 10, ay - 1, gw + 20, 18, '#090C11');
+  px(ctx, gx - 9, ay, gw + 18, 14, '#3B180E');
+  for (let sx = gx - 6; sx < gx + gw + 8; sx += 14) {
+    px(ctx, sx, ay, 7, 14, '#5E2414');
   }
   px(ctx, gx - 9, ay, gw + 18, 2, '#92400E');
-  px(ctx, gx - 9, ay + 13, gw + 18, 3, '#090D14');
-  // Scalloped wet beads dripping from café awning
-  for (let dx = gx - 4; dx < gx + gw + 4; dx += 20) {
+  px(ctx, gx - 9, ay + 14, gw + 18, 3, '#090D14');
+  for (let dx = gx - 2; dx < gx + gw + 4; dx += 18) {
     const bead = 2 + ((Math.floor(timeSec * 4) + dx) % 3);
-    px(ctx, dx, ay + 16, 1, bead, '#93C5FD');
+    px(ctx, dx, ay + 17, 1, bead, '#93C5FD');
   }
 
-  const signW = 82;
+  // Carved illuminated coffee shop marquee plaque
+  const signW = 92;
   const signX = gx + Math.floor(gw / 2) - Math.floor(signW / 2);
-  const signY = ay - 21;
+  const signY = ay - 22;
   px(ctx, signX - 1, signY - 1, signW + 2, 20, '#090C11');
-  px(ctx, signX, signY, signW, 18, hovered ? '#FBBF24' : '#291808');
-  px(ctx, signX + 2, signY + 2, signW - 4, 14, hovered ? '#92400E' : '#451A03');
+  px(ctx, signX, signY, signW, 18, hovered ? '#FBBF24' : '#24140B');
+  px(ctx, signX + 2, signY + 2, signW - 4, 14, hovered ? '#92400E' : '#3E1F0D');
   ctx.fillStyle = hovered ? '#FFFBEB' : '#FDE68A';
   ctx.font = 'bold 10px monospace';
   ctx.fillText(b.signText ?? 'COFFEE', signX + 12, signY + 12);
 
-  ctx.fillStyle = hovered ? 'rgba(251, 191, 36, 0.24)' : 'rgba(245, 158, 11, 0.14)';
-  ctx.fillRect(gx - 12, GROUND_Y - 18, gw + 24, 24);
+  // Subtle warm light wash onto wet sidewalk
+  ctx.fillStyle = hovered ? 'rgba(251, 191, 36, 0.2)' : 'rgba(217, 119, 6, 0.11)';
+  ctx.fillRect(gx - 10, GROUND_Y - 12, gw + 20, 18);
 
-  const steamY = gy + 30 - Math.floor((timeSec * 8) % 9);
-  px(ctx, gx + 63, steamY, 2, 3, '#FEF3C7');
+  const steamY = gy + 39 - Math.floor((timeSec * 7) % 8);
+  px(ctx, gx + 58, steamY, 2, 3, '#FEF3C7');
+}
+
+function drawTrainStationFacade(
+  ctx: CanvasRenderingContext2D,
+  screenX: number,
+  b: BuildingDef,
+  timeSec: number,
+  hovered: boolean
+) {
+  const gx = screenX + 34;
+  const gw = b.width - 68;
+  const gy = GROUND_Y - 94;
+
+  // Cast-iron & stone concourse surround
+  px(ctx, gx - 4, gy - 3, gw + 8, 97, hovered ? '#FBBF24' : '#090C11');
+  px(ctx, gx - 2, gy, gw + 4, 94, '#161E2B');
+
+  // Glowing tall arched concourse windows & ticket hall interior
+  for (let i = 0; i < 3; i++) {
+    const wx = gx + 10 + i * Math.floor((gw - 18) / 3);
+    const ww = Math.floor((gw - 34) / 3);
+    px(ctx, wx, gy + 8, ww, 58, '#090C11');
+    px(ctx, wx + 2, gy + 10, ww - 4, 54, '#92400E');
+    px(ctx, wx + 4, gy + 12, ww - 8, 48, '#D97706');
+    // Subtle waiting passenger silhouette inside ticket hall
+    if (i !== 1) {
+      px(ctx, wx + 14, gy + 38, 6, 6, '#1C140E');
+      px(ctx, wx + 12, gy + 44, 10, 14, '#151B26');
+    }
+    px(ctx, wx + Math.floor(ww / 2), gy + 10, 2, 54, '#18202C');
+    px(ctx, wx + 2, gy + 36, ww - 4, 2, '#18202C');
+  }
+
+  // Double heavy station entrance doors at center
+  const dx = gx + Math.floor(gw / 2) - 22;
+  px(ctx, dx, gy + 40, 44, 54, '#090C11');
+  px(ctx, dx + 2, gy + 42, 18, 52, '#243042');
+  px(ctx, dx + 24, gy + 42, 18, 52, '#243042');
+  px(ctx, dx + 6, gy + 48, 10, 20, '#F59E0B');
+  px(ctx, dx + 28, gy + 48, 10, 20, '#F59E0B');
+
+  // Illuminated analog station clock centered above station canopy
+  const clockX = gx + Math.floor(gw / 2) - 14;
+  const clockY = gy - 44;
+  px(ctx, clockX - 2, clockY - 2, 32, 32, '#090C11');
+  px(ctx, clockX, clockY, 28, 28, '#1E293B');
+  px(ctx, clockX + 3, clockY + 3, 22, 22, '#FEF08A');
+  px(ctx, clockX + 13, clockY + 6, 2, 9, '#0F172A');
+  px(ctx, clockX + 13, clockY + 13, 7, 2, '#0F172A');
+
+  // Heavy riveted steel station canopy awning + dripping water beads
+  const ay = gy - 14;
+  px(ctx, gx - 12, ay, gw + 24, 15, '#090C11');
+  px(ctx, gx - 10, ay + 2, gw + 20, 10, '#1E293B');
+  px(ctx, gx - 10, ay + 2, gw + 20, 2, '#64748B');
+  for (let sx = gx - 4; sx < gx + gw + 8; sx += 16) {
+    const bead = 2 + ((Math.floor(timeSec * 4) + sx) % 3);
+    px(ctx, sx, ay + 15, 1, bead, '#93C5FD');
+  }
+
+  // Station Marquee Signboard
+  const signW = 104;
+  const signX = gx + Math.floor(gw / 2) - Math.floor(signW / 2);
+  const signY = gy - 72;
+  px(ctx, signX - 1, signY - 1, signW + 2, 20, '#090C11');
+  px(ctx, signX, signY, signW, 18, hovered ? '#FBBF24' : '#182232');
+  px(ctx, signX + 2, signY + 2, signW - 4, 14, hovered ? '#92400E' : '#0F172A');
+  ctx.fillStyle = hovered ? '#FFFBEB' : '#FDE68A';
+  ctx.font = 'bold 10px monospace';
+  ctx.fillText(b.signText ?? 'STATION', signX + 10, signY + 12);
+
+  ctx.fillStyle = hovered ? 'rgba(251, 191, 36, 0.2)' : 'rgba(245, 158, 11, 0.1)';
+  ctx.fillRect(gx - 12, GROUND_Y - 12, gw + 24, 18);
 }
 
 export function drawGroundAndPuddles(
@@ -859,6 +1125,60 @@ export function drawProps(
         px(ctx, sx + 12, CHAR_GROUND_Y - 8, 5, 8, '#5C432D');
         break;
       }
+      case 'rail_signal': {
+        px(ctx, sx - 1, CHAR_GROUND_Y - 104, 6, 104, '#090C11');
+        px(ctx, sx, CHAR_GROUND_Y - 103, 4, 103, '#2B3546');
+        px(ctx, sx - 6, CHAR_GROUND_Y - 10, 16, 10, '#18202C');
+        // Semaphore signal head + colored aspect lamp
+        px(ctx, sx - 5, CHAR_GROUND_Y - 110, 14, 24, '#090C11');
+        px(ctx, sx - 3, CHAR_GROUND_Y - 108, 10, 20, '#1E293B');
+        const goSignal = Math.sin(timeSec * 0.45 + p.x) > -0.2;
+        px(ctx, sx - 1, CHAR_GROUND_Y - 105, 6, 6, goSignal ? '#14532D' : '#EF4444');
+        px(ctx, sx - 1, CHAR_GROUND_Y - 96, 6, 6, goSignal ? '#22C55E' : '#7F1D1D');
+        px(ctx, sx + 8, CHAR_GROUND_Y - 98, 14, 4, '#CBD5E1');
+        break;
+      }
+      case 'pine_tree': {
+        const sway = Math.round(Math.sin(timeSec * 1.9 + p.x) * 1.5);
+        px(ctx, sx + 8, CHAR_GROUND_Y - 36, 9, 36, '#090C11');
+        px(ctx, sx + 9, CHAR_GROUND_Y - 35, 7, 35, '#2E1F16');
+        // Multi-tiered swaying dark evergreen boughs
+        const tiers = [
+          { y: -44, w: 38 },
+          { y: -62, w: 32 },
+          { y: -78, w: 24 },
+          { y: -92, w: 16 },
+        ];
+        for (const t of tiers) {
+          px(ctx, sx + 12 - Math.floor(t.w / 2) + sway, CHAR_GROUND_Y + t.y, t.w, 16, '#090C11');
+          px(ctx, sx + 13 - Math.floor(t.w / 2) + sway, CHAR_GROUND_Y + t.y + 1, t.w - 2, 13, '#112B24');
+          px(ctx, sx + 14 - Math.floor(t.w / 2) + sway, CHAR_GROUND_Y + t.y + 2, t.w - 4, 4, '#1B4338');
+        }
+        break;
+      }
+      case 'coal_cart': {
+        px(ctx, sx - 2, CHAR_GROUND_Y - 2, 42, 2, '#334155');
+        px(ctx, sx + 3, CHAR_GROUND_Y - 26, 32, 20, '#090C11');
+        px(ctx, sx + 5, CHAR_GROUND_Y - 24, 28, 16, '#27303F');
+        px(ctx, sx + 5, CHAR_GROUND_Y - 24, 28, 3, '#475569');
+        // Heaped glistening wet coal mound
+        px(ctx, sx + 7, CHAR_GROUND_Y - 30, 24, 6, '#0D1117');
+        px(ctx, sx + 11, CHAR_GROUND_Y - 33, 16, 4, '#1E293B');
+        // Iron wheels
+        px(ctx, sx + 6, CHAR_GROUND_Y - 7, 7, 7, '#090C11');
+        px(ctx, sx + 8, CHAR_GROUND_Y - 5, 3, 3, '#64748B');
+        px(ctx, sx + 25, CHAR_GROUND_Y - 7, 7, 7, '#090C11');
+        px(ctx, sx + 27, CHAR_GROUND_Y - 5, 3, 3, '#64748B');
+        break;
+      }
+      case 'iron_hydrant': {
+        px(ctx, sx - 1, CHAR_GROUND_Y - 24, 14, 24, '#090C11');
+        px(ctx, sx + 1, CHAR_GROUND_Y - 21, 10, 21, '#7F1D1D');
+        px(ctx, sx + 3, CHAR_GROUND_Y - 20, 3, 18, '#B91C1C');
+        px(ctx, sx - 2, CHAR_GROUND_Y - 17, 16, 5, '#450A0A');
+        px(ctx, sx + 2, CHAR_GROUND_Y - 26, 8, 4, '#991B1B');
+        break;
+      }
       case 'streetlamp': {
         const isShorted =
           shortedLampTimer > 0 && shortedLampX !== null && Math.abs(p.x - shortedLampX) < 16;
@@ -1014,18 +1334,185 @@ export function drawShelterBack(
       px(ctx, sx + 9, gy - 75, shelter.width - 18, 69, '#0D131C');
       px(ctx, sx + 48, gy - 75, 3, 69, '#1B2432');
       px(ctx, sx + 96, gy - 75, 3, 69, '#1B2432');
-      // Jagged cracked glass pane highlights like reference image
       px(ctx, sx + 18, gy - 58, 18, 2, '#3B4F6B');
       px(ctx, sx + 21, gy - 56, 2, 14, '#2B384A');
       px(ctx, sx + 36, gy - 55, 8, 2, '#3B4F6B');
       px(ctx, sx + 69, gy - 42, 18, 2, '#3B4F6B');
       px(ctx, sx + 74, gy - 40, 2, 10, '#2B384A');
-      // Bench inside bus stop
-      px(ctx, sx + 14, gy - 16, 83, 6, '#090C11');
-      px(ctx, sx + 15, gy - 15, 81, 4, '#543E2D');
-      px(ctx, sx + 15, gy - 15, 81, 2, '#755841');
+      px(ctx, sx + 14, gy - 16, Math.max(82, shelter.width - 54), 6, '#090C11');
+      px(ctx, sx + 15, gy - 15, Math.max(80, shelter.width - 56), 4, '#543E2D');
+      px(ctx, sx + 15, gy - 15, Math.max(80, shelter.width - 56), 2, '#755841');
       px(ctx, sx + 21, gy - 11, 5, 11, '#222A36');
-      px(ctx, sx + 84, gy - 11, 5, 11, '#222A36');
+      px(ctx, sx + Math.max(74, shelter.width - 48), gy - 11, 5, 11, '#222A36');
+      break;
+    }
+
+    case 'big_umbrella': {
+      // Heavy cast-iron base, central steel mast, and dark unlit resting bench underneath
+      const mid = sx + Math.floor(shelter.width / 2);
+      px(ctx, sx + 14, gy - 14, shelter.width - 28, 14, '#05070B');
+      px(ctx, mid - 12, gy - 8, 24, 8, '#090C11');
+      px(ctx, mid - 10, gy - 6, 20, 6, '#1E293B');
+      px(ctx, mid - 3, gy - 84, 6, 84, '#090C11');
+      px(ctx, mid - 2, gy - 84, 4, 84, '#334155');
+      // Cozy unlit street stool/bench under left canopy
+      px(ctx, sx + 16, gy - 15, 42, 5, '#090C11');
+      px(ctx, sx + 17, gy - 14, 40, 3, '#4A3628');
+      px(ctx, sx + 20, gy - 11, 4, 11, '#1B222D');
+      px(ctx, sx + 48, gy - 11, 4, 11, '#1B222D');
+      break;
+    }
+
+    case 'building_alcove': {
+      // Deep unlit recessed building arcade / stone overhang with shadowed doorway
+      px(ctx, sx + 4, gy - shelter.height + 16, shelter.width - 8, shelter.height - 16, '#05070B');
+      px(ctx, sx + 8, gy - shelter.height + 20, shelter.width - 16, shelter.height - 20, '#090D14');
+      // Recessed unlit stone masonry doorway inside the shadow
+      px(ctx, sx + 48, gy - 62, 40, 62, '#040609');
+      px(ctx, sx + 50, gy - 60, 36, 60, '#0B1018');
+      px(ctx, sx + 78, gy - 32, 2, 5, '#475569');
+      // Dry stone bench tucked under the overhang
+      px(ctx, sx + 95, gy - 16, 40, 6, '#090C11');
+      px(ctx, sx + 96, gy - 15, 38, 4, '#3B485B');
+      px(ctx, sx + 100, gy - 11, 5, 11, '#1E2736');
+      px(ctx, sx + 124, gy - 11, 5, 11, '#1E2736');
+      break;
+    }
+
+    case 'coffee_canopy': {
+      // Unlit café porch back wall shadow + dry wooden sidewalk bench & stools
+      px(ctx, sx + 8, gy - 72, shelter.width - 16, 72, '#06080C');
+      px(ctx, sx + 12, gy - 68, shelter.width - 24, 68, '#0B0F17');
+      px(ctx, sx + 18, gy - 16, 46, 5, '#090C11');
+      px(ctx, sx + 19, gy - 15, 44, 3, '#543E2D');
+      px(ctx, sx + 22, gy - 12, 4, 12, '#1E2530');
+      px(ctx, sx + 54, gy - 12, 4, 12, '#1E2530');
+      px(ctx, sx + 84, gy - 16, 44, 5, '#090C11');
+      px(ctx, sx + 85, gy - 15, 42, 3, '#543E2D');
+      px(ctx, sx + 88, gy - 12, 4, 12, '#1E2530');
+      px(ctx, sx + 118, gy - 12, 4, 12, '#1E2530');
+      break;
+    }
+
+    case 'pier_pavilion': {
+      // Heavy weathered wharf pilings, unlit dark shelter bay & wooden dock bench
+      px(ctx, sx + 8, gy - 78, shelter.width - 16, 78, '#06090E');
+      px(ctx, sx + 14, gy - 74, shelter.width - 28, 70, '#0B121B');
+      px(ctx, sx + Math.floor(shelter.width / 2) - 4, gy - 76, 8, 76, '#1E1A17');
+      px(ctx, sx + 16, gy - 16, 54, 6, '#090C11');
+      px(ctx, sx + 17, gy - 15, 52, 4, '#4B392C');
+      px(ctx, sx + 22, gy - 11, 5, 11, '#221C18');
+      px(ctx, sx + 58, gy - 11, 5, 11, '#221C18');
+      break;
+    }
+
+    case 'shrine_gate': {
+      // Unlit interior beneath wooden Japanese shrine gate + stone plinths
+      px(ctx, sx + 16, gy - 76, shelter.width - 32, 76, '#05070B');
+      px(ctx, sx + 12, gy - 74, 12, 74, '#090C11');
+      px(ctx, sx + 14, gy - 74, 8, 74, '#2B1B14');
+      px(ctx, sx + shelter.width - 24, gy - 74, 12, 74, '#090C11');
+      px(ctx, sx + shelter.width - 22, gy - 74, 8, 74, '#2B1B14');
+      // Stone base blocks
+      px(ctx, sx + 10, gy - 10, 16, 10, '#1E293B');
+      px(ctx, sx + shelter.width - 26, gy - 10, 16, 10, '#1E293B');
+      break;
+    }
+
+    case 'boxcar_hideout': {
+      // Derelict dark rail boxcar with deep pitch-black open cargo interior
+      px(ctx, sx + 2, gy - shelter.height, shelter.width - 4, shelter.height - 6, '#070A0F');
+      px(ctx, sx + 5, gy - shelter.height + 6, shelter.width - 10, shelter.height - 14, '#2C1D1B');
+      // Pitch-black open cargo door bay
+      px(ctx, sx + 48, gy - 68, 66, 62, '#04060A');
+      px(ctx, sx + 52, gy - 64, 58, 58, '#080C14');
+      // Undercarriage rail bogies
+      px(ctx, sx + 10, gy - 8, 22, 8, '#0F172A');
+      px(ctx, sx + shelter.width - 32, gy - 8, 22, 8, '#0F172A');
+      break;
+    }
+
+    case 'viaduct_arch': {
+      // Deep unlit stone railway viaduct vault with dry stone bench
+      px(ctx, sx + 6, gy - shelter.height + 12, shelter.width - 12, shelter.height - 12, '#04060A');
+      px(ctx, sx + 12, gy - shelter.height + 18, shelter.width - 24, shelter.height - 18, '#0A0E16');
+      px(ctx, sx + 18, gy - 16, 48, 6, '#090C11');
+      px(ctx, sx + 19, gy - 15, 46, 4, '#334155');
+      px(ctx, sx + 22, gy - 11, 5, 11, '#1E293B');
+      px(ctx, sx + 56, gy - 11, 5, 11, '#1E293B');
+      break;
+    }
+
+    case 'signal_shack': {
+      // Unlit trackside iron signal shed interior
+      px(ctx, sx + 6, gy - shelter.height + 14, shelter.width - 12, shelter.height - 14, '#05070B');
+      px(ctx, sx + 18, gy - 58, 38, 58, '#040609');
+      px(ctx, sx + 4, gy - shelter.height + 16, 16, shelter.height - 16, '#1E2633');
+      px(ctx, sx + shelter.width - 20, gy - shelter.height + 16, 16, shelter.height - 16, '#1E2633');
+      break;
+    }
+
+    case 'freight_container': {
+      // Deep unlit corrugated shipping container interior
+      px(ctx, sx + 4, gy - shelter.height, shelter.width - 8, shelter.height, '#07090E');
+      px(ctx, sx + 8, gy - shelter.height + 6, shelter.width - 16, shelter.height - 8, '#1B2838');
+      px(ctx, sx + 38, gy - 68, shelter.width - 76, 68, '#04060A');
+      break;
+    }
+
+    case 'platform_canopy': {
+      // Dark unlit waiting zone + slatted wooden railway platform benches
+      px(ctx, sx + 10, gy - 78, shelter.width - 20, 78, '#06080D');
+      px(ctx, sx + 14, gy - 72, shelter.width - 28, 72, '#0A0E16');
+      px(ctx, sx + 18, gy - 16, 54, 5, '#090C11');
+      px(ctx, sx + 19, gy - 15, 52, 3, '#543E2D');
+      px(ctx, sx + 24, gy - 12, 4, 12, '#1E293B');
+      px(ctx, sx + 62, gy - 12, 4, 12, '#1E293B');
+      px(ctx, sx + 96, gy - 16, 54, 5, '#090C11');
+      px(ctx, sx + 97, gy - 15, 52, 3, '#543E2D');
+      px(ctx, sx + 102, gy - 12, 4, 12, '#1E293B');
+      px(ctx, sx + 140, gy - 12, 4, 12, '#1E293B');
+      break;
+    }
+
+    case 'log_woodshed': {
+      // Unlit timber woodshed bay + stacked split logs
+      px(ctx, sx + 6, gy - shelter.height + 16, shelter.width - 12, shelter.height - 16, '#05070B');
+      px(ctx, sx + 10, gy - shelter.height + 20, shelter.width - 20, shelter.height - 20, '#0C0F14');
+      for (let ly = gy - 28; ly < gy - 4; ly += 6) {
+        px(ctx, sx + 82, ly, 24, 5, '#4A3222');
+        px(ctx, sx + 84, ly + 1, 20, 2, '#6E4C34');
+      }
+      break;
+    }
+
+    case 'hollow_tree': {
+      // Wide gnarled ancient cedar base + pitch-dark hollow tree interior
+      px(ctx, sx + 10, gy - shelter.height + 24, shelter.width - 20, shelter.height - 24, '#090C11');
+      px(ctx, sx + 14, gy - shelter.height + 26, shelter.width - 28, shelter.height - 26, '#261B15');
+      // Dark unlit carved tree hollow entrance
+      px(ctx, sx + 30, gy - 54, 38, 54, '#04060A');
+      px(ctx, sx + 34, gy - 58, 30, 8, '#04060A');
+      break;
+    }
+
+    case 'subway_kiosk': {
+      // Deep unlit concrete subway stairwell pocket
+      px(ctx, sx + 6, gy - 74, shelter.width - 12, 74, '#05070A');
+      px(ctx, sx + 12, gy - 68, shelter.width - 24, 68, '#080C12');
+      // Descending stair steps silhouette
+      for (let step = 0; step < 5; step++) {
+        px(ctx, sx + 18 + step * 10, gy - 20 + step * 4, 24, 3, '#1E293B');
+      }
+      break;
+    }
+
+    case 'bridge_underpass': {
+      // Deep shadowed concrete & steel girder underpass pocket
+      px(ctx, sx + 4, gy - shelter.height + 18, shelter.width - 8, shelter.height - 18, '#040609');
+      px(ctx, sx + 10, gy - shelter.height + 22, shelter.width - 20, shelter.height - 22, '#0A0E16');
+      px(ctx, sx + 22, gy - 16, 46, 5, '#090C11');
+      px(ctx, sx + 23, gy - 15, 44, 3, '#3B485B');
       break;
     }
   }
@@ -1160,6 +1647,234 @@ export function drawShelterFront(
       px(ctx, sx + shelter.width - 14, gy - 80, 1, 4, '#7DD3FC');
       break;
     }
+
+    case 'big_umbrella': {
+      // Huge ribbed octagonal street market umbrella canopy
+      const mid = sx + Math.floor(shelter.width / 2);
+      const topY = gy - shelter.height;
+      // Finial spike
+      px(ctx, mid - 2, topY - 4, 4, 6, '#94A3B8');
+      // Stepped arched waterproof canvas dome
+      for (let row = 0; row < 28; row++) {
+        const t = row / 27;
+        const halfW = Math.max(8, Math.floor((shelter.width / 2) * Math.sin(t * Math.PI * 0.52)));
+        px(ctx, mid - halfW - 1, topY + row, halfW * 2 + 2, 1, '#090C11');
+        const col = row < 5 ? '#64748B' : row < 14 ? '#3B4D63' : '#263447';
+        px(ctx, mid - halfW, topY + row, halfW * 2, 1, col);
+      }
+      // Scalloped dark-trimmed valance + alternating amber market ribs
+      px(ctx, sx - 1, topY + 26, shelter.width + 2, 6, '#090C11');
+      for (let rx = sx; rx < sx + shelter.width; rx += 16) {
+        px(ctx, rx, topY + 14, 7, 16, '#78350F');
+        px(ctx, rx + 7, topY + 27, 9, 4, '#1E293B');
+      }
+      // Vertical rain drips off outer umbrella tips
+      px(ctx, sx + 2, topY + 32, 1, 4, '#7DD3FC');
+      px(ctx, sx + shelter.width - 3, topY + 32, 1, 5, '#7DD3FC');
+      break;
+    }
+
+    case 'building_alcove': {
+      // Heavy stone/brick foreground columns & concrete lintel overhang
+      px(ctx, sx - 2, gy - shelter.height, shelter.width + 4, 22, '#090C11');
+      px(ctx, sx, gy - shelter.height + 2, shelter.width, 18, '#1E2736');
+      px(ctx, sx, gy - shelter.height + 2, shelter.width, 3, '#475569');
+      // Left & right thick stone pillars
+      px(ctx, sx, gy - shelter.height + 20, 14, shelter.height - 20, '#090C11');
+      px(ctx, sx + 2, gy - shelter.height + 20, 10, shelter.height - 20, '#273345');
+      px(ctx, sx + 4, gy - shelter.height + 20, 3, shelter.height - 20, '#3B4B62');
+      px(ctx, sx + shelter.width - 14, gy - shelter.height + 20, 14, shelter.height - 20, '#090C11');
+      px(ctx, sx + shelter.width - 12, gy - shelter.height + 20, 10, shelter.height - 20, '#273345');
+      px(ctx, sx + shelter.width - 10, gy - shelter.height + 20, 3, shelter.height - 20, '#3B4B62');
+      // Dripping overhang edge
+      px(ctx, sx + 28, gy - shelter.height + 22, 1, 4, '#7DD3FC');
+      px(ctx, sx + shelter.width - 34, gy - shelter.height + 22, 1, 3, '#7DD3FC');
+      break;
+    }
+
+    case 'coffee_canopy': {
+      // Wide timber-posted coffee shop porch canopy with striped café awning
+      const topY = gy - shelter.height;
+      px(ctx, sx + 3, topY + 18, 6, shelter.height - 18, '#090C11');
+      px(ctx, sx + 4, topY + 18, 4, shelter.height - 18, '#4A3222');
+      px(ctx, sx + shelter.width - 9, topY + 18, 6, shelter.height - 18, '#090C11');
+      px(ctx, sx + shelter.width - 8, topY + 18, 4, shelter.height - 18, '#4A3222');
+
+      px(ctx, sx - 4, topY, shelter.width + 8, 20, '#090C11');
+      px(ctx, sx - 2, topY + 2, shelter.width + 4, 15, '#451A03');
+      for (let rx = sx; rx < sx + shelter.width; rx += 16) {
+        px(ctx, rx, topY + 2, 8, 15, '#7C2D12');
+      }
+      px(ctx, sx - 2, topY + 2, shelter.width + 4, 2, '#92400E');
+      px(ctx, sx + 18, topY + 20, 1, 4, '#93C5FD');
+      px(ctx, sx + shelter.width - 22, topY + 20, 1, 3, '#93C5FD');
+      break;
+    }
+
+    case 'pier_pavilion': {
+      // Heavy wharf timber posts + sloped shingled harbor pavilion roof
+      const topY = gy - shelter.height;
+      px(ctx, sx + 3, topY + 20, 8, shelter.height - 20, '#090C11');
+      px(ctx, sx + 5, topY + 20, 4, shelter.height - 20, '#3D2E24');
+      px(ctx, sx + shelter.width - 11, topY + 20, 8, shelter.height - 20, '#090C11');
+      px(ctx, sx + shelter.width - 9, topY + 20, 4, shelter.height - 20, '#3D2E24');
+
+      px(ctx, sx + 12, topY, shelter.width - 24, 9, '#090C11');
+      px(ctx, sx + 14, topY + 2, shelter.width - 28, 6, '#334155');
+      px(ctx, sx - 5, topY + 8, shelter.width + 10, 14, '#090C11');
+      px(ctx, sx - 3, topY + 10, shelter.width + 6, 10, '#1B2533');
+      px(ctx, sx - 3, topY + 10, shelter.width + 6, 2, '#475569');
+      px(ctx, sx + 16, topY + 22, 1, 4, '#7DD3FC');
+      px(ctx, sx + shelter.width - 20, topY + 22, 1, 4, '#7DD3FC');
+      break;
+    }
+
+    case 'shrine_gate': {
+      // Classic dark-tiled curved kawara temple gate roof & heavy tie beam
+      const topY = gy - shelter.height;
+      px(ctx, sx + 6, topY + 26, shelter.width - 12, 7, '#090C11');
+      px(ctx, sx + 8, topY + 27, shelter.width - 16, 5, '#4A2B1D');
+      // Upper stepped kawara tiles
+      px(ctx, sx + 18, topY, shelter.width - 36, 9, '#090C11');
+      px(ctx, sx + 20, topY + 2, shelter.width - 40, 6, '#273449');
+      px(ctx, sx + 4, topY + 8, shelter.width - 8, 10, '#090C11');
+      px(ctx, sx + 6, topY + 10, shelter.width - 12, 7, '#1B2538');
+      px(ctx, sx - 6, topY + 16, shelter.width + 12, 11, '#090C11');
+      px(ctx, sx - 4, topY + 18, shelter.width + 8, 8, '#141D2C');
+      px(ctx, sx - 4, topY + 18, shelter.width + 8, 2, '#475569');
+      for (let tx = sx; tx < sx + shelter.width; tx += 11) {
+        px(ctx, tx, topY + 10, 2, 16, '#2B3A52');
+      }
+      px(ctx, sx + 6, topY + 27, 1, 4, '#7DD3FC');
+      px(ctx, sx + shelter.width - 8, topY + 27, 1, 4, '#7DD3FC');
+      break;
+    }
+
+    case 'boxcar_hideout': {
+      const topY = gy - shelter.height;
+      // Boxcar corrugated left & right wall flanks + sliding door rolled aside
+      px(ctx, sx, topY, shelter.width, 10, '#090C11');
+      px(ctx, sx + 2, topY + 2, shelter.width - 4, 6, '#3B485B');
+      px(ctx, sx + 4, topY + 10, 44, shelter.height - 16, '#3F2722');
+      px(ctx, sx + shelter.width - 48, topY + 10, 44, shelter.height - 16, '#3F2722');
+      for (let rx = sx + 8; rx < sx + 44; rx += 8) {
+        px(ctx, rx, topY + 14, 2, shelter.height - 24, '#241614');
+      }
+      // Rolled-open sliding steel door on right flank
+      px(ctx, sx + shelter.width - 52, topY + 12, 42, shelter.height - 20, '#090C11');
+      px(ctx, sx + shelter.width - 50, topY + 14, 38, shelter.height - 24, '#52342E');
+      break;
+    }
+
+    case 'viaduct_arch': {
+      const topY = gy - shelter.height;
+      // Heavy arched masonry bridge pillars & keystone arch ring
+      px(ctx, sx - 2, topY, shelter.width + 4, 18, '#090C11');
+      px(ctx, sx, topY + 2, shelter.width, 14, '#263242');
+      px(ctx, sx, topY + 2, shelter.width, 3, '#475569');
+      px(ctx, sx, topY + 16, 16, shelter.height - 16, '#090C11');
+      px(ctx, sx + 2, topY + 16, 12, shelter.height - 16, '#2E3C4F');
+      px(ctx, sx + shelter.width - 16, topY + 16, 16, shelter.height - 16, '#090C11');
+      px(ctx, sx + shelter.width - 14, topY + 16, 12, shelter.height - 16, '#2E3C4F');
+      break;
+    }
+
+    case 'signal_shack': {
+      const topY = gy - shelter.height;
+      // Corrugated tin sloped roof + timber frame doorway
+      px(ctx, sx - 4, topY, shelter.width + 8, 14, '#090C11');
+      px(ctx, sx - 2, topY + 2, shelter.width + 4, 10, '#273447');
+      px(ctx, sx - 2, topY + 2, shelter.width + 4, 3, '#64748B');
+      px(ctx, sx + 2, topY + 14, 14, shelter.height - 14, '#2A211B');
+      px(ctx, sx + shelter.width - 16, topY + 14, 14, shelter.height - 14, '#2A211B');
+      break;
+    }
+
+    case 'freight_container': {
+      const topY = gy - shelter.height;
+      // Corrugated ribbed steel container walls & propped cargo door edges
+      px(ctx, sx, topY, shelter.width, 8, '#090C11');
+      px(ctx, sx + 2, topY + 2, shelter.width - 4, 4, '#384B63');
+      px(ctx, sx + 2, topY + 8, 34, shelter.height - 8, '#1E2D3D');
+      px(ctx, sx + shelter.width - 36, topY + 8, 34, shelter.height - 8, '#1E2D3D');
+      for (let rx = sx + 6; rx < sx + 34; rx += 6) {
+        px(ctx, rx, topY + 10, 2, shelter.height - 12, '#0F1824');
+      }
+      for (let rx = sx + shelter.width - 32; rx < sx + shelter.width - 4; rx += 6) {
+        px(ctx, rx, topY + 10, 2, shelter.height - 12, '#0F1824');
+      }
+      break;
+    }
+
+    case 'platform_canopy': {
+      const topY = gy - shelter.height;
+      // Riveted railway platform pillars & pitched galvanized steel roof
+      px(ctx, sx + 4, topY + 16, 6, shelter.height - 16, '#090C11');
+      px(ctx, sx + 5, topY + 16, 4, shelter.height - 16, '#334155');
+      px(ctx, sx + shelter.width - 10, topY + 16, 6, shelter.height - 16, '#090C11');
+      px(ctx, sx + shelter.width - 9, topY + 16, 4, shelter.height - 16, '#334155');
+      px(ctx, sx - 6, topY, shelter.width + 12, 16, '#090C11');
+      px(ctx, sx - 4, topY + 2, shelter.width + 8, 12, '#1E293B');
+      px(ctx, sx - 4, topY + 2, shelter.width + 8, 3, '#64748B');
+      px(ctx, sx + 12, topY + 16, 1, 4, '#7DD3FC');
+      px(ctx, sx + shelter.width - 16, topY + 16, 1, 4, '#7DD3FC');
+      break;
+    }
+
+    case 'log_woodshed': {
+      const topY = gy - shelter.height;
+      // Sloped cedar shingle shed roof & rough timber corner posts
+      px(ctx, sx - 4, topY, shelter.width + 8, 16, '#090C11');
+      px(ctx, sx - 2, topY + 2, shelter.width + 4, 12, '#3D2B1F');
+      px(ctx, sx - 2, topY + 2, shelter.width + 4, 3, '#614634');
+      px(ctx, sx + 2, topY + 16, 8, shelter.height - 16, '#090C11');
+      px(ctx, sx + 3, topY + 16, 6, shelter.height - 16, '#4A3222');
+      px(ctx, sx + shelter.width - 10, topY + 16, 8, shelter.height - 16, '#090C11');
+      px(ctx, sx + shelter.width - 9, topY + 16, 6, shelter.height - 16, '#4A3222');
+      break;
+    }
+
+    case 'hollow_tree': {
+      const topY = gy - shelter.height;
+      // Wide overhanging dense mossy cedar canopy sheltering the hollow below
+      px(ctx, sx - 12, topY, shelter.width + 24, 32, '#090C11');
+      px(ctx, sx - 10, topY + 2, shelter.width + 20, 26, '#122E25');
+      px(ctx, sx - 6, topY + 4, shelter.width + 12, 10, '#1D4A3B');
+      px(ctx, sx + 6, topY + 28, 22, shelter.height - 28, '#2C1E17');
+      px(ctx, sx + shelter.width - 28, topY + 28, 22, shelter.height - 28, '#2C1E17');
+      break;
+    }
+
+    case 'subway_kiosk': {
+      const topY = gy - shelter.height;
+      // Wrought-iron rail kiosk frame & dark slate arched hood
+      px(ctx, sx - 4, topY, shelter.width + 8, 16, '#090C11');
+      px(ctx, sx - 2, topY + 2, shelter.width + 4, 12, '#1A2433');
+      px(ctx, sx - 2, topY + 2, shelter.width + 4, 2, '#475569');
+      px(ctx, sx + 2, topY + 16, 8, shelter.height - 16, '#090C11');
+      px(ctx, sx + 4, topY + 16, 4, shelter.height - 16, '#334155');
+      px(ctx, sx + shelter.width - 10, topY + 16, 8, shelter.height - 16, '#090C11');
+      px(ctx, sx + shelter.width - 8, topY + 16, 4, shelter.height - 16, '#334155');
+      // Subtle weathered iron railing crossbar (unlit!)
+      px(ctx, sx + 6, gy - 28, shelter.width - 12, 4, '#1E293B');
+      break;
+    }
+
+    case 'bridge_underpass': {
+      const topY = gy - shelter.height;
+      // Riveted steel highway/rail girder beam & reinforced concrete piers
+      px(ctx, sx - 4, topY, shelter.width + 8, 20, '#090C11');
+      px(ctx, sx - 2, topY + 2, shelter.width + 4, 16, '#1E2736');
+      px(ctx, sx - 2, topY + 2, shelter.width + 4, 3, '#475569');
+      for (let rx = sx + 6; rx < sx + shelter.width; rx += 16) {
+        px(ctx, rx, topY + 6, 3, 10, '#334155');
+      }
+      px(ctx, sx, topY + 20, 12, shelter.height - 20, '#090C11');
+      px(ctx, sx + 2, topY + 20, 8, shelter.height - 20, '#2A3648');
+      px(ctx, sx + shelter.width - 12, topY + 20, 12, shelter.height - 20, '#090C11');
+      px(ctx, sx + shelter.width - 10, topY + 20, 8, shelter.height - 20, '#2A3648');
+      break;
+    }
   }
 }
 
@@ -1178,6 +1893,8 @@ export function drawCharacter(
   camX: number,
   isSelected: boolean
 ) {
+  if (char.insideBuilding) return;
+
   const cx = Math.round(char.x - camX);
   const cy = Math.round(char.y);
   if (cx < -64 || cx > VIEW_WIDTH + 64) return;
@@ -1221,6 +1938,22 @@ export function drawCharacter(
     px(ctx, cigX, cigY, 4, 1, '#E2E8F0');
     const puffGlow = Math.sin(char.animTime * 3.5) > 0.3;
     px(ctx, cigX + (char.pose === 'laying' ? -1 : 4), cigY, 2, 1, puffGlow ? '#FB923C' : '#EA580C');
+  }
+
+  // Glistening storm water droplets clinging to damp or spray-dusted characters (even inside shelters!)
+  if (char.dryness < 88 && char.pose !== 'sleeping') {
+    const isHuman = char.kind.startsWith('human') || char.kind === 'couple' || char.kind === 'sleeper';
+    const dripPhase = Math.floor(char.animTime * 5) % 4;
+    if (isHuman) {
+      sp(ctx, -3, -27, 1, 1, '#BAE6FD');
+      sp(ctx, 2, -20 + dripPhase, 1, 1, '#7DD3FC');
+      if (char.dryness < 72) {
+        sp(ctx, -4, -14, 1, 2, '#93C5FD');
+      }
+    } else if (char.kind !== 'bird') {
+      sp(ctx, -4, -11 + (dripPhase % 2), 1, 1, '#93C5FD');
+      sp(ctx, 3, -9, 1, 1, '#BAE6FD');
+    }
   }
 
   ctx.restore();

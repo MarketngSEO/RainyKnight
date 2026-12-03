@@ -8,6 +8,7 @@ import {
   Maximize2,
   Menu,
   Minimize2,
+  Train,
   X,
   Zap,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import {
   WORLD_WIDTH,
 } from '../data/townData';
 import { renderCoffeeShopInterior } from '../engine/coffeeShopRenderer';
+import { renderTrainStationInterior } from '../engine/trainStationRenderer';
 import {
   drawBlownUmbrellas,
   drawBuildings,
@@ -73,15 +75,18 @@ interface TownCanvasProps {
   audioVolume: number;
   characters: Character[];
   runtimeRef: React.MutableRefObject<SimRuntime>;
+  slurpTimerRef: React.MutableRefObject<number>;
   camX: number;
   onCamXChange: (nextCamX: number) => void;
   onTownChange: (townId: TownId) => void;
+  onOpenMapsTab: () => void;
   onWeatherChange: (weather: WeatherMode) => void;
   onWindChange: (windX: number) => void;
   onRainDensityChange: (scale: number) => void;
   onCrowdModeChange: (mode: CrowdDensityMode) => void;
   onInteriorViewChange: (view: InteriorViewMode) => void;
   onCoffeeCamModeChange: (mode: CoffeeShopCameraMode) => void;
+  onCoffeeSip: () => void;
   onOpenWindow: (win: ActiveWindowRef) => void;
   onOpenFeaturedWindow: () => void;
   onTogglePause: () => void;
@@ -103,7 +108,7 @@ interface TownCanvasProps {
   onFreeAll: () => void;
   onSpawnCharacter: (kind: CharacterKind) => void;
   onResetSimulation: () => void;
-  onThunderStrike: (distanceFactor: number) => void;
+  onBackgroundThunder: (distanceFactor: number) => void;
   onSyncHud: () => void;
 }
 
@@ -123,15 +128,18 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
   audioVolume,
   characters,
   runtimeRef,
+  slurpTimerRef,
   camX,
   onCamXChange,
   onTownChange,
+  onOpenMapsTab,
   onWeatherChange,
   onWindChange,
   onRainDensityChange,
   onCrowdModeChange,
   onInteriorViewChange,
   onCoffeeCamModeChange,
+  onCoffeeSip,
   onOpenWindow,
   onOpenFeaturedWindow,
   onTogglePause,
@@ -153,7 +161,7 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
   onFreeAll,
   onSpawnCharacter,
   onResetSimulation,
-  onThunderStrike,
+  onBackgroundThunder,
   onSyncHud,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -171,6 +179,7 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
   const [hoveredWindow, setHoveredWindow] = useState<ActiveWindowRef | null>(null);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [theaterFullscreen, setTheaterFullscreen] = useState<boolean>(false);
 
   useEffect(() => {
     camXRef.current = camX;
@@ -241,6 +250,7 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
       if (!isPaused) {
         const dt = rawDt * simSpeed;
         totalTimeSec += dt;
+        slurpTimerRef.current = Math.max(0, slurpTimerRef.current - rawDt * 1.35);
         stepSimulation(
           dt,
           town,
@@ -250,7 +260,7 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
           windX,
           rainDensityScale,
           camXRef.current,
-          onThunderStrike
+          onBackgroundThunder
         );
         hudTimer += rawDt;
         if (hudTimer >= 0.25) {
@@ -273,8 +283,26 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
             ctx.translate(shakeX, shakeY);
           }
 
-          if (interiorView === 'coffee_shop') {
+          if (interiorView === 'coffee_shop' && town.hasCoffeeShop) {
             renderCoffeeShopInterior(
+              ctx,
+              town,
+              characters,
+              runtimeRef.current.raindrops,
+              runtimeRef.current.blownUmbrellas,
+              runtimeRef.current.flyingDebris,
+              runtimeRef.current.lightningImpacts,
+              runtimeRef.current.smokePuffs,
+              runtimeRef.current.glassStreaks,
+              runtimeRef.current.bolts,
+              runtimeRef.current.flashAlpha,
+              windX,
+              weather,
+              totalTimeSec,
+              slurpTimerRef.current
+            );
+          } else if (interiorView === 'train_station' && town.hasTrainStation) {
+            renderTrainStationInterior(
               ctx,
               town,
               characters,
@@ -358,7 +386,7 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
     coffeeShopHovered,
     hoveredWindow,
     onCamXChange,
-    onThunderStrike,
+    onBackgroundThunder,
     onSyncHud,
   ]);
 
@@ -372,12 +400,23 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
   };
 
   const isPointInCoffeeShop = (lx: number, wy: number): boolean => {
+    if (!town.hasCoffeeShop) return false;
     const coffeeBuilding = town.buildings.find((b) => b.isCoffeeShop);
     if (!coffeeBuilding) return false;
     const screenX = coffeeBuilding.x - camXRef.current * 0.85;
-    const gx = screenX + 39;
-    const gw = coffeeBuilding.width - 78;
-    return lx >= gx - 8 && lx <= gx + gw + 8 && wy >= CHAR_GROUND_Y - 115 && wy <= CHAR_GROUND_Y - 3;
+    const gx = screenX + 34;
+    const gw = coffeeBuilding.width - 68;
+    return lx >= gx - 8 && lx <= gx + gw + 8 && wy >= CHAR_GROUND_Y - 120 && wy <= CHAR_GROUND_Y - 3;
+  };
+
+  const isPointInTrainStation = (lx: number, wy: number): boolean => {
+    if (!town.hasTrainStation) return false;
+    const stationBuilding = town.buildings.find((b) => b.isTrainStation);
+    if (!stationBuilding) return false;
+    const screenX = stationBuilding.x - camXRef.current * 0.85;
+    const gx = screenX + 34;
+    const gw = stationBuilding.width - 68;
+    return lx >= gx - 8 && lx <= gx + gw + 8 && wy >= CHAR_GROUND_Y - 135 && wy <= CHAR_GROUND_Y - 3;
   };
 
   const findWindowAt = (lx: number, wy: number): ActiveWindowRef | null => {
@@ -429,6 +468,11 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (interiorView !== 'street') return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore on unsupported pointer types
+    }
     dragStateRef.current = {
       active: true,
       startClientX: e.clientX,
@@ -439,7 +483,11 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (interiorView === 'coffee_shop') {
-      setHoverLabel(`Hot Coffee Mug · Watching rain streak down ${town.coffeeShopName}'s glass`);
+      setHoverLabel(`Tap mug to sip/slurp · Rain dripping down ${town.coffeeShopName}'s glass`);
+      return;
+    }
+    if (interiorView === 'train_station') {
+      setHoverLabel(`${town.trainStationName ?? 'Train Station'} · Rain-streaked concourse panorama`);
       return;
     }
     if (interiorView === 'window' && activeWindow) {
@@ -465,7 +513,7 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
 
     const { wx, wy, lx } = toWorldCoords(e.clientX, e.clientY);
     const char = findCharAt(wx, wy);
-    if (char) {
+    if (char && !char.insideBuilding) {
       setCoffeeShopHovered(false);
       setHoveredWindow(null);
       setHoverLabel(
@@ -483,7 +531,13 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
     if (isPointInCoffeeShop(lx, wy)) {
       setCoffeeShopHovered(true);
       setHoveredWindow(null);
-      setHoverLabel(`Tap ${town.coffeeShopName} for hot coffee mug & rain-streaked glass view`);
+      setHoverLabel(`Tap ${town.coffeeShopName} for table mug & rain-dripping glass view`);
+      return;
+    }
+    if (isPointInTrainStation(lx, wy)) {
+      setCoffeeShopHovered(true);
+      setHoveredWindow(null);
+      setHoverLabel(`Tap ${town.trainStationName ?? 'Train Station'} to watch passing trains in the rain`);
       return;
     }
     const win = findWindowAt(lx, wy);
@@ -503,6 +557,17 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore
+    }
+    if (interiorView === 'coffee_shop') {
+      onCoffeeSip();
+      return;
+    }
     if (interiorView !== 'street') return;
     const wasMoved = dragStateRef.current.moved;
     dragStateRef.current.active = false;
@@ -511,7 +576,7 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
     const { wx, wy, lx } = toWorldCoords(e.clientX, e.clientY);
 
     const clickedChar = findCharAt(wx, wy);
-    if (clickedChar) {
+    if (clickedChar && !clickedChar.insideBuilding) {
       onSelectCharacter(clickedChar.id);
       onSelectShelter(null);
       return;
@@ -534,6 +599,13 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
       setCoffeeShopHovered(false);
       setHoveredWindow(null);
       onInteriorViewChange('coffee_shop');
+      return;
+    }
+
+    if (isPointInTrainStation(lx, wy)) {
+      setCoffeeShopHovered(false);
+      setHoveredWindow(null);
+      onInteriorViewChange('train_station');
       return;
     }
 
@@ -568,14 +640,40 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
     onCamXChange(next);
   };
 
+  const activeFullscreen = isFullscreen || theaterFullscreen;
+
   const toggleFullscreen = async () => {
     const el = stageRef.current;
     if (!el) return;
+
     if (document.fullscreenElement) {
-      await document.exitFullscreen();
-    } else {
-      await el.requestFullscreen();
+      try {
+        await document.exitFullscreen();
+      } catch {
+        // Ignore
+      }
+      setTheaterFullscreen(false);
+      return;
     }
+
+    if (theaterFullscreen) {
+      setTheaterFullscreen(false);
+      return;
+    }
+
+    if (el.requestFullscreen) {
+      try {
+        await el.requestFullscreen();
+        const orientation = (screen as Screen & { orientation?: { lock?: (mode: string) => Promise<void> } }).orientation;
+        if (orientation?.lock) {
+          orientation.lock('landscape').catch(() => {});
+        }
+        return;
+      } catch {
+        // Fallback cleanly to full-viewport stage mode (iOS Safari / embedded mobile frames)
+      }
+    }
+    setTheaterFullscreen(true);
   };
 
   const isInteractiveHover = coffeeShopHovered || hoveredWindow !== null;
@@ -584,11 +682,13 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
   return (
     <div
       ref={stageRef}
-      className={`relative w-full overflow-hidden border border-slate-800 bg-[#070B12] shadow-2xl ${
-        isFullscreen ? 'flex h-screen flex-col justify-between rounded-none border-0' : 'rounded-xl'
+      className={`w-full overflow-hidden border border-slate-800 bg-[#070B12] shadow-2xl ${
+        activeFullscreen
+          ? 'fixed inset-0 z-50 flex h-dvh w-screen flex-col justify-between rounded-none border-0'
+          : 'relative rounded-xl'
       }`}
     >
-      <div className={`relative w-full ${isFullscreen ? 'flex-1 min-h-0 flex items-center justify-center bg-[#070B12]' : ''}`}>
+      <div className={`relative w-full ${activeFullscreen ? 'flex-1 min-h-0 flex items-center justify-center bg-[#070B12]' : ''}`}>
         <canvas
           ref={canvasRef}
           width={VIEW_WIDTH}
@@ -596,27 +696,31 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerLeave={() => {
+          onPointerCancel={() => {
             dragStateRef.current.active = false;
-            setCoffeeShopHovered(false);
-            setHoveredWindow(null);
-            setHoverLabel(null);
+          }}
+          onPointerLeave={() => {
+            if (!dragStateRef.current.active) {
+              setCoffeeShopHovered(false);
+              setHoveredWindow(null);
+              setHoverLabel(null);
+            }
           }}
           className={`pixelated block select-none touch-none ${
-            isFullscreen ? 'h-full w-full object-contain' : 'w-full aspect-video'
+            activeFullscreen ? 'h-full w-full object-contain' : 'w-full aspect-video'
           } ${
             isInteractiveHover ? 'cursor-pointer' : interiorView !== 'street' ? 'cursor-default' : 'cursor-crosshair'
           }`}
         />
 
-        {/* Top-Left Transparent Screen Controls (Hamburger Menu, Lightning Strike, Fullscreen) */}
-        <div className="absolute left-3 top-3 z-20 flex items-center gap-2">
+        {/* Top-Left Transparent Screen Controls (Hamburger Menu, Lightning Strike, Fullscreen/Landscape) */}
+        <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
             aria-expanded={menuOpen}
             aria-label={menuOpen ? 'Close on-screen controls' : 'Open on-screen controls'}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/30 px-2.5 py-2 text-xs font-medium text-white backdrop-blur-[2px] transition-colors hover:bg-black/50 whitespace-nowrap"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/25 bg-black/35 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-[2px] transition-colors hover:bg-black/55 whitespace-nowrap"
           >
             {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             <span>Controls</span>
@@ -626,7 +730,7 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
             type="button"
             onClick={onTriggerLightning}
             title="Strike a random target with lightning"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/30 px-2.5 py-2 text-xs font-medium text-white backdrop-blur-[2px] transition-colors hover:bg-white/20 whitespace-nowrap"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/25 bg-black/35 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-[2px] transition-colors hover:bg-white/20 whitespace-nowrap"
           >
             <Zap className="h-3.5 w-3.5" />
             <span>Strike Lightning</span>
@@ -635,11 +739,12 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
           <button
             type="button"
             onClick={() => void toggleFullscreen()}
-            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/25 bg-black/30 text-white backdrop-blur-[2px] transition-colors hover:bg-black/50"
+            aria-label={activeFullscreen ? 'Exit fullscreen' : 'Fullscreen / Landscape Play'}
+            title={activeFullscreen ? 'Exit fullscreen' : 'Fullscreen / Horizontal Phone Mode'}
+            className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center gap-1 rounded-lg border border-white/25 bg-black/35 px-2.5 text-xs font-medium text-white backdrop-blur-[2px] transition-colors hover:bg-black/55 whitespace-nowrap"
           >
-            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            {activeFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            <span className="hidden sm:inline">{activeFullscreen ? 'Exit Full' : 'Full Screen'}</span>
           </button>
         </div>
 
@@ -671,6 +776,10 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
           selectedCharId={selectedCharId}
           selectedShelterId={selectedShelterId}
           onTownChange={onTownChange}
+          onOpenMapsTab={() => {
+            setMenuOpen(false);
+            onOpenMapsTab();
+          }}
           onWeatherChange={onWeatherChange}
           onWindChange={onWindChange}
           onRainDensityChange={onRainDensityChange}
@@ -737,15 +846,19 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
           <span className="font-medium text-slate-200 whitespace-nowrap">
             {interiorView === 'coffee_shop'
               ? town.coffeeShopName
-              : interiorView === 'window' && activeWindow
-                ? activeWindow.label
-                : town.name}
+              : interiorView === 'train_station'
+                ? (town.trainStationName ?? 'Train Station')
+                : interiorView === 'window' && activeWindow
+                  ? activeWindow.label
+                  : town.name}
           </span>
           <span aria-hidden="true">·</span>
           <span className="truncate text-slate-400">
             {strikeMessage ??
               hoverLabel ??
-              'Tap Coffee Shop or any window · Use Controls menu for fullscreen weather & characters'}
+              (town.hasCoffeeShop
+                ? 'Tap Coffee Shop or any window · Overflow storm-seekers step inside the café'
+                : 'Tap Train Station or any window · Overflow storm-seekers shelter inside station')}
           </span>
         </div>
 
@@ -759,7 +872,7 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
               <Eye className="h-3.5 w-3.5" />
               <span>Back to Street</span>
             </button>
-          ) : (
+          ) : town.hasCoffeeShop ? (
             <button
               type="button"
               onClick={() => onInteriorViewChange(interiorView === 'coffee_shop' ? 'street' : 'coffee_shop')}
@@ -767,6 +880,15 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
             >
               <Coffee className="h-3.5 w-3.5" />
               <span>{interiorView === 'coffee_shop' ? 'Back to Street' : 'Enter Coffee Shop'}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onInteriorViewChange(interiorView === 'train_station' ? 'street' : 'train_station')}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-300 hover:text-sky-200 transition-colors whitespace-nowrap"
+            >
+              <Train className="h-3.5 w-3.5" />
+              <span>{interiorView === 'train_station' ? 'Back to Street' : 'Enter Train Station'}</span>
             </button>
           )}
         </div>

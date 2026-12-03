@@ -227,15 +227,39 @@ export function triggerLightningStrike(
 
     for (const s of town.shelters) {
       const sx = s.x + s.width / 2;
-      if (sx >= minX && sx <= maxX && (s.kind === 'trash_can' || s.kind === 'bus_stop')) {
+      if (
+        sx >= minX &&
+        sx <= maxX &&
+        (s.kind === 'trash_can' ||
+          s.kind === 'bus_stop' ||
+          s.kind === 'big_umbrella' ||
+          s.kind === 'building_alcove' ||
+          s.kind === 'coffee_canopy' ||
+          s.kind === 'pier_pavilion' ||
+          s.kind === 'shrine_gate' ||
+          s.kind === 'boxcar_hideout' ||
+          s.kind === 'viaduct_arch' ||
+          s.kind === 'signal_shack' ||
+          s.kind === 'freight_container' ||
+          s.kind === 'platform_canopy' ||
+          s.kind === 'log_woodshed' ||
+          s.kind === 'hollow_tree' ||
+          s.kind === 'subway_kiosk' ||
+          s.kind === 'bridge_underpass')
+      ) {
+        const label =
+          s.kind === 'trash_can'
+            ? 'Lightning zapped the Metal Trash Can!'
+            : s.kind === 'big_umbrella'
+              ? `Lightning struck ${s.name}!`
+              : s.kind === 'hollow_tree'
+                ? 'Lightning splintered the Ancient Cedar!'
+                : `Lightning struck near ${s.name}!`;
         candidates.push({
           x: sx,
           y: CHAR_GROUND_Y - s.height,
-          kind: 'trash_can',
-          label:
-            s.kind === 'trash_can'
-              ? 'Lightning zapped the Metal Trash Can!'
-              : 'Lightning struck the Bus Stop Roof!',
+          kind: s.kind === 'trash_can' ? 'trash_can' : 'rooftop',
+          label,
         });
       }
     }
@@ -266,7 +290,7 @@ export function triggerLightningStrike(
 
   if (characters) {
     for (const c of characters) {
-      if (c.hasUmbrella && !c.occupiedShelterId && c.x >= minX && c.x <= maxX) {
+      if (c.hasUmbrella && !c.occupiedShelterId && !c.insideBuilding && c.x >= minX && c.x <= maxX) {
         candidates.push({
           x: c.x,
           y: c.y - 46,
@@ -411,7 +435,7 @@ export function triggerLightningStrike(
   if (characters) {
     const panicLines = ['Lightning!', 'Run!', 'Take cover!', 'Whoa!'];
     const sortedByDist = [...characters]
-      .filter((c) => !c.occupiedShelterId && !c.stayPut && !c.manualPoseLock)
+      .filter((c) => !c.occupiedShelterId && !c.insideBuilding && !c.stayPut && !c.manualPoseLock)
       .sort((a, b) => Math.abs(a.x - picked.x) - Math.abs(b.x - picked.x));
 
     let shoutsGiven = 0;
@@ -504,7 +528,7 @@ export function stepSimulation(
   windX: number,
   rainDensityScale: number,
   camX: number,
-  onThunderStrike?: (distanceFactor: number) => void
+  onBackgroundThunder?: (distanceFactor: number) => void
 ) {
   const preset = WEATHER_PRESETS[weather];
   runtime.clockMinutes = (runtime.clockMinutes + dt * 0.4) % 1440;
@@ -539,11 +563,16 @@ export function stepSimulation(
     }
   }
 
+  // Default thunderstorm / max deluge: long rolling background thunder & distant cloud glow ONLY.
+  // Targeted ground lightning strikes occur exclusively when the user triggers Strike Lightning.
   if (weather === 'thunderstorm' || weather === 'deluge') {
     runtime.thunderTimer -= dt;
     if (runtime.thunderTimer <= 0) {
-      triggerLightningStrike(runtime, camX, onThunderStrike, town, characters, windX);
-      runtime.thunderTimer = weather === 'deluge' ? 2.6 + Math.random() * 4.5 : 4.0 + Math.random() * 6.0;
+      const intensity = weather === 'deluge' ? 0.92 : 0.72 + Math.random() * 0.22;
+      runtime.flashAlpha = Math.max(runtime.flashAlpha, 0.22 + Math.random() * 0.18);
+      onBackgroundThunder?.(intensity);
+      runtime.thunderTimer =
+        weather === 'deluge' ? 3.8 + Math.random() * 3.2 : 5.2 + Math.random() * 4.5;
     }
   }
 
@@ -563,6 +592,7 @@ export function stepSimulation(
         (c) =>
           c.hasUmbrella &&
           !c.occupiedShelterId &&
+          !c.insideBuilding &&
           (c.pose === 'walking' || c.pose === 'resting') &&
           (c.kind === 'human_dark' || c.kind === 'human_yellow' || c.kind === 'couple')
       );
@@ -689,6 +719,7 @@ export function stepSimulation(
   for (const char of characters) {
     if (
       char.isSmoking &&
+      !char.insideBuilding &&
       char.pose !== 'sleeping' &&
       (char.kind === 'human_dark' || char.kind === 'human_yellow' || char.kind === 'couple' || char.kind === 'sleeper')
     ) {
@@ -730,7 +761,7 @@ export function stepSimulation(
   }
 
   const umbrellaBearers = characters.filter(
-    (c) => c.hasUmbrella && (c.pose === 'walking' || c.pose === 'resting')
+    (c) => c.hasUmbrella && !c.insideBuilding && (c.pose === 'walking' || c.pose === 'resting')
   );
 
   for (let i = 0; i < runtime.raindrops.length; i++) {
@@ -865,7 +896,7 @@ export function stepSimulation(
       continue;
     }
 
-    if (a.interactionCooldown > 0 || a.pose === 'sleeping' || a.pose === 'laying') continue;
+    if (a.insideBuilding || a.interactionCooldown > 0 || a.pose === 'sleeping' || a.pose === 'laying') continue;
 
     // Don't pause to chat while running from a fierce downpour or lightning panic!
     if (a.runningForShelter || (a.panicTimer ?? 0) > 0) continue;
@@ -876,6 +907,7 @@ export function stepSimulation(
     for (let j = i + 1; j < characters.length; j++) {
       const b = characters[j];
       if (
+        b.insideBuilding ||
         (b.interactionCooldown ?? 0) > 0 ||
         b.pose === 'sleeping' ||
         b.pose === 'laying' ||
@@ -890,7 +922,7 @@ export function stepSimulation(
 
       if (Math.abs(a.x - b.x) < 44 && Math.abs(a.y - b.y) < 26) {
         if (Math.random() < 0.62) {
-          const nearCoffee = Math.abs(a.x - town.coffeeShopX) < 175;
+          const nearCoffee = town.hasCoffeeShop && Math.abs(a.x - town.coffeeShopX) < 175;
           if (aIsHuman && bIsHuman) {
             const pair = STREET_CHAT_PAIRS[Math.floor(Math.random() * STREET_CHAT_PAIRS.length)];
             a.facing = b.x >= a.x ? 1 : -1;
@@ -940,15 +972,57 @@ export function stepSimulation(
     char.poseTimer -= dt;
     char.panicTimer = Math.max(0, (char.panicTimer ?? 0) - dt);
 
+    const insideRefuge = Boolean(char.insideBuilding);
     const sheltered = char.occupiedShelterId !== null;
+    if (insideRefuge) {
+      char.strugglingInWind = false;
+      char.runningForShelter = false;
+      char.panicTimer = 0;
+      char.dryness = Math.min(100, char.dryness + dt * 6.8);
+      char.restfulness = Math.min(100, char.restfulness + dt * 4.2);
+
+      if (!isStorming && char.dryness >= 92 && !char.stayPut && !char.manualPoseLock && char.poseTimer <= 0) {
+        char.insideBuilding = null;
+        char.targetIndoorRefuge = null;
+        char.pose = 'walking';
+        assignAutonomousTarget(char, town, characters, weather);
+      }
+      continue;
+    }
+
     if (sheltered) {
       char.strugglingInWind = false;
       char.runningForShelter = false;
       char.panicTimer = 0;
       const shelter = town.shelters.find((s) => s.id === char.occupiedShelterId);
       const leaking = shelter ? !isUnderShelterRoof(char.x, shelter) : false;
+      const windBlownMist = isStorming || Math.abs(windX) >= 45;
       if (leaking && !char.hasUmbrella && !char.wearingRaincoat) {
         char.dryness = Math.max(18, char.dryness - dt * 1.8);
+      } else if (windBlownMist) {
+        // Heavy storms blow fine droplets & spray even inside outdoor shelters
+        const rawPenalty =
+          (weather === 'deluge' ? 24 : weather === 'thunderstorm' ? 17 : weather === 'heavy' ? 11 : 4) +
+          (Math.abs(windX) >= 55 ? 6 : 0);
+        const gearMult = char.hasUmbrella || char.wearingRaincoat ? 0.5 : 1;
+        const maxDryCap = Math.max(46, (shelter?.drynessProtection ?? 90) - rawPenalty * gearMult);
+        if (char.dryness > maxDryCap) {
+          char.dryness = Math.max(maxDryCap, char.dryness - dt * 2.1);
+        } else {
+          char.dryness = Math.min(maxDryCap, char.dryness + dt * 3.6);
+        }
+        // Visual wind-blown mist droplets splashing near sheltered occupants
+        if (Math.random() < dt * (weather === 'deluge' ? 4.8 : 2.6) && runtime.splashes.length < 320) {
+          runtime.splashes.push({
+            x: char.x + (Math.random() - 0.5) * 20,
+            y: char.y - 6 - Math.random() * 18,
+            vx: windX * 0.45 + (Math.random() - 0.5) * 18,
+            vy: -12 + Math.random() * 14,
+            life: 0.2,
+            maxLife: 0.2,
+            color: '#93C5FD',
+          });
+        }
       } else {
         char.dryness = Math.min(100, char.dryness + dt * 4.8);
       }
@@ -1004,7 +1078,12 @@ export function stepSimulation(
         !char.manualPoseLock &&
         (!char.hasUmbrella || weather === 'thunderstorm' || weather === 'deluge');
 
-      if (shouldSeekShelterNow && char.targetShelterId === null && !char.runningForShelter) {
+      if (
+        shouldSeekShelterNow &&
+        char.targetShelterId === null &&
+        !char.targetIndoorRefuge &&
+        !char.runningForShelter
+      ) {
         if (Math.random() < dt * (weather === 'deluge' ? 2.4 : weather === 'thunderstorm' ? 1.6 : 0.9)) {
           char.chatPauseTimer = 0;
           char.pose = 'walking';
@@ -1027,7 +1106,14 @@ export function stepSimulation(
         char.targetX = null;
         char.runningForShelter = false;
 
-        if (char.targetShelterId !== null && char.targetSpotIndex !== null) {
+        if (char.targetIndoorRefuge) {
+          char.insideBuilding = char.targetIndoorRefuge;
+          char.targetIndoorRefuge = null;
+          char.pose = 'resting';
+          char.poseTimer = 11 + Math.random() * 7;
+          char.interactionTimer = 0;
+          char.chatText = null;
+        } else if (char.targetShelterId !== null && char.targetSpotIndex !== null) {
           const shelter = town.shelters.find((s) => s.id === char.targetShelterId);
           const spot = shelter?.spotOffsets[char.targetSpotIndex];
           if (shelter && spot) {
@@ -1046,7 +1132,6 @@ export function stepSimulation(
           char.poseTimer = 9999;
         } else if (!char.manualPoseLock) {
           if (isStorming && !char.bravesStorm) {
-            // Took cover under a storefront awning or doorway when shelters were full!
             char.pose = 'resting';
             char.interactionIcon = 'shiver';
             char.interactionTimer = 2.8;
@@ -1118,6 +1203,8 @@ export function stepSimulation(
 export function leaveShelter(char: Character) {
   char.occupiedShelterId = null;
   char.occupiedSpotIndex = null;
+  char.insideBuilding = null;
+  char.targetIndoorRefuge = null;
   char.y = CHAR_GROUND_Y;
 }
 
@@ -1143,6 +1230,8 @@ export function sendCharacterToShelter(
   const spot = shelter.spotOffsets[bestSpotIdx];
   char.targetShelterId = shelter.id;
   char.targetSpotIndex = bestSpotIdx;
+  char.targetIndoorRefuge = null;
+  char.insideBuilding = null;
   char.targetX = shelter.x + spot.dx;
   char.pose = 'walking';
   char.runningForShelter = Boolean(options?.rushing);
@@ -1176,7 +1265,7 @@ export function assignAutonomousTarget(
       )
     );
     if (candidates.length > 0) {
-      // Pick closest open shelter to dash into!
+      // Pick closest open street shelter to dash into!
       candidates.sort(
         (a, b) => Math.abs(a.x + a.width / 2 - char.x) - Math.abs(b.x + b.width / 2 - char.x)
       );
@@ -1186,8 +1275,31 @@ export function assignAutonomousTarget(
     }
 
     if (isStorming && !char.bravesStorm) {
-      // If shelters are full, sprint to nearest awning / café doorway!
-      const awningBuildings = town.buildings.filter((b) => b.hasAwning || b.isCoffeeShop);
+      const isHuman =
+        char.kind === 'human_dark' || char.kind === 'human_yellow' || char.kind === 'couple' || char.kind === 'sleeper';
+
+      // Overflow people head INSIDE the Coffee Shop (or Train Station on rail maps) when street shelters are full!
+      if (isHuman && town.hasCoffeeShop) {
+        char.targetShelterId = null;
+        char.targetSpotIndex = null;
+        char.targetIndoorRefuge = 'coffee_shop';
+        char.runningForShelter = true;
+        char.targetX = town.coffeeShopX + 66 + (Math.random() - 0.5) * 36;
+        char.poseTimer = 8;
+        return;
+      }
+      if (isHuman && town.hasTrainStation && town.trainStationX !== undefined) {
+        char.targetShelterId = null;
+        char.targetSpotIndex = null;
+        char.targetIndoorRefuge = 'train_station';
+        char.runningForShelter = true;
+        char.targetX = town.trainStationX + 95 + (Math.random() - 0.5) * 44;
+        char.poseTimer = 8;
+        return;
+      }
+
+      // Pets/birds take cover under the nearest awning
+      const awningBuildings = town.buildings.filter((b) => b.hasAwning || b.isCoffeeShop || b.isTrainStation);
       if (awningBuildings.length > 0) {
         awningBuildings.sort(
           (a, b) => Math.abs(a.x + a.width / 2 - char.x) - Math.abs(b.x + b.width / 2 - char.x)
@@ -1195,6 +1307,7 @@ export function assignAutonomousTarget(
         const targetB = awningBuildings[0];
         char.targetShelterId = null;
         char.targetSpotIndex = null;
+        char.targetIndoorRefuge = null;
         char.runningForShelter = true;
         char.targetX = targetB.x + targetB.width * (0.35 + Math.random() * 0.3);
         char.poseTimer = 6 + Math.random() * 5;
@@ -1206,6 +1319,7 @@ export function assignAutonomousTarget(
   char.runningForShelter = false;
   char.targetShelterId = null;
   char.targetSpotIndex = null;
+  char.targetIndoorRefuge = null;
   if (char.isCrowdNpc) {
     char.targetX = 615 + Math.random() * 630;
   } else {

@@ -86,7 +86,9 @@ export function renderWindowView(
   for (const shelter of town.shelters) {
     drawShelterBack(ctx, shelter, outdoorCamX, false);
   }
-  const sortedChars = [...characters].sort((a, b) => a.y - b.y);
+  const sortedChars = [...characters]
+    .filter((c) => !c.insideBuilding)
+    .sort((a, b) => a.y - b.y);
   for (const char of sortedChars) {
     drawCharacter(ctx, char, outdoorCamX, false);
   }
@@ -126,7 +128,15 @@ export function renderWindowView(
         ? '#0E151D'
         : town.id === 'metro_overpass'
           ? '#161113'
-          : '#11141B';
+          : town.id === 'old_market'
+            ? '#151216'
+            : town.id === 'hillside_station' || town.id === 'pinewood_depot'
+              ? '#0E131A'
+              : town.id === 'iron_junction'
+                ? '#141114'
+                : town.id === 'subterranean_terminal'
+                  ? '#0B1018'
+                  : '#11141B';
   const wallMid =
     town.id === 'japan_town'
       ? '#1C1511'
@@ -134,7 +144,15 @@ export function renderWindowView(
         ? '#15202B'
         : town.id === 'metro_overpass'
           ? '#21191C'
-          : '#1A1F29';
+          : town.id === 'old_market'
+            ? '#201B21'
+            : town.id === 'hillside_station' || town.id === 'pinewood_depot'
+              ? '#151D26'
+              : town.id === 'iron_junction'
+                ? '#1E1A20'
+                : town.id === 'subterranean_terminal'
+                  ? '#121926'
+                  : '#1A1F29';
   const trimWood =
     town.id === 'japan_town'
       ? '#362216'
@@ -142,7 +160,15 @@ export function renderWindowView(
         ? '#222F3A'
         : town.id === 'metro_overpass'
           ? '#30211D'
-          : '#2A211B';
+          : town.id === 'old_market'
+            ? '#332520'
+            : town.id === 'hillside_station' || town.id === 'pinewood_depot'
+              ? '#2B221A'
+              : town.id === 'iron_junction'
+                ? '#2B2428'
+                : town.id === 'subterranean_terminal'
+                  ? '#1D293A'
+                  : '#2A211B';
   const trimLight =
     town.id === 'japan_town'
       ? '#523522'
@@ -150,7 +176,15 @@ export function renderWindowView(
         ? '#354859'
         : town.id === 'metro_overpass'
           ? '#4A332C'
-          : '#42342A';
+          : town.id === 'old_market'
+            ? '#4D3931'
+            : town.id === 'hillside_station' || town.id === 'pinewood_depot'
+              ? '#453527'
+              : town.id === 'iron_junction'
+                ? '#42363C'
+                : town.id === 'subterranean_terminal'
+                  ? '#2D3F57'
+                  : '#42342A';
 
   // Top, Left, Right, Bottom interior walls
   px(ctx, 0, 0, VIEW_WIDTH, winTop, wallDark);

@@ -8,10 +8,12 @@ import {
   Coffee,
   Eye,
   Flame,
+  MapPin,
   Pause,
   Play,
   RotateCcw,
   Shirt,
+  Train,
   Trash2,
   Umbrella,
   Unlock,
@@ -54,6 +56,7 @@ interface ScreenOverlayMenuProps {
   selectedCharId: string | null;
   selectedShelterId: string | null;
   onTownChange: (townId: TownId) => void;
+  onOpenMapsTab: () => void;
   onWeatherChange: (weather: WeatherMode) => void;
   onWindChange: (windX: number) => void;
   onRainDensityChange: (scale: number) => void;
@@ -103,7 +106,7 @@ export const ScreenOverlayMenu: React.FC<ScreenOverlayMenuProps> = ({
   rainDensityScale,
   crowdMode,
   interiorView,
-  coffeeCamMode,
+  coffeeCamMode: _coffeeCamMode,
   isPaused,
   simSpeed,
   audioEnabled,
@@ -113,6 +116,7 @@ export const ScreenOverlayMenu: React.FC<ScreenOverlayMenuProps> = ({
   selectedCharId,
   selectedShelterId,
   onTownChange,
+  onOpenMapsTab,
   onWeatherChange,
   onWindChange,
   onRainDensityChange,
@@ -148,12 +152,14 @@ export const ScreenOverlayMenu: React.FC<ScreenOverlayMenuProps> = ({
       selectedChar.kind === 'couple' ||
       selectedChar.kind === 'sleeper');
 
+  const trashCanShelter = town.shelters.find((s) => s.kind === 'trash_can') ?? town.shelters[0] ?? null;
+
   return (
     <aside
       aria-label="On-screen simulation controls"
       onPointerDown={(e) => e.stopPropagation()}
       onPointerUp={(e) => e.stopPropagation()}
-      className="absolute left-3 top-14 bottom-12 z-30 w-[min(92vw,376px)] overflow-y-auto rounded-xl border border-white/25 bg-black/35 p-4 text-white backdrop-blur-[3px] [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]"
+      className="absolute left-3 top-14 bottom-12 z-30 w-[min(92vw,390px)] overflow-y-auto touch-pan-y rounded-xl border border-white/25 bg-black/40 p-3.5 sm:p-4 text-white backdrop-blur-[3px] [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]"
     >
       <div className="flex items-center justify-between border-b border-white/20 pb-2.5">
         <div>
@@ -230,50 +236,119 @@ export const ScreenOverlayMenu: React.FC<ScreenOverlayMenuProps> = ({
         </div>
 
         {/* Town & Interior Camera Views */}
-        <div className="space-y-1.5 border-t border-white/15 pt-3">
-          <div className="font-medium text-white">Maps & Camera Views</div>
-          <div className="grid grid-cols-2 gap-1.5">
-            {(
-              [
-                { id: 'junky_town', label: 'Junky Town · Dusk' },
-                { id: 'japan_town', label: 'Japan Town · Night' },
-                { id: 'harbor_pier', label: 'Harbor Pier · Fog' },
-                { id: 'metro_overpass', label: 'Metro Overpass · Rain' },
-              ] as const
-            ).map((opt) => (
+        <div className="space-y-2 border-t border-white/15 pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-white">Maps & Camera Views</span>
+            <button
+              type="button"
+              onClick={onOpenMapsTab}
+              className="inline-flex items-center gap-1 rounded-md border border-white/30 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-white/20 whitespace-nowrap"
+            >
+              <MapPin className="h-3 w-3 shrink-0" />
+              <span>Maps Tab</span>
+            </button>
+          </div>
+
+          <div className="space-y-1">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-white/65">
+              Coffee Shop Towns
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  { id: 'junky_town', label: 'Junky Town · Dusk' },
+                  { id: 'japan_town', label: 'Japan Town · Night' },
+                  { id: 'harbor_pier', label: 'Harbor Pier · Fog' },
+                  { id: 'metro_overpass', label: 'Metro Overpass · Rain' },
+                  { id: 'old_market', label: 'Old Market · Twilight' },
+                  { id: 'hillside_station', label: 'Hillside Rail · Night' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onTownChange(opt.id)}
+                  className={`min-h-[34px] rounded-lg border px-2 py-1 text-xs font-medium whitespace-nowrap ${
+                    townId === opt.id
+                      ? 'border-white bg-white/25 text-white font-semibold'
+                      : 'border-white/25 bg-black/20 text-white hover:bg-white/15'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-white/65">
+              Train Station Districts · No Coffee
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  { id: 'iron_junction', label: 'Iron Junction · Depot' },
+                  { id: 'pinewood_depot', label: 'Pinewood · Rail Shed' },
+                  { id: 'subterranean_terminal', label: 'Subterranean · Metro' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onTownChange(opt.id)}
+                  className={`min-h-[34px] rounded-lg border px-2 py-1 text-xs font-medium whitespace-nowrap ${
+                    opt.id === 'subterranean_terminal' ? 'col-span-2' : ''
+                  } ${
+                    townId === opt.id
+                      ? 'border-white bg-white/25 text-white font-semibold'
+                      : 'border-white/25 bg-black/20 text-white hover:bg-white/15'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+            {town.hasCoffeeShop ? (
               <button
-                key={opt.id}
                 type="button"
-                onClick={() => onTownChange(opt.id)}
-                className={`rounded-lg border px-2 py-1.5 text-xs font-medium whitespace-nowrap ${
-                  townId === opt.id
+                onClick={() => {
+                  if (interiorView === 'coffee_shop') {
+                    onInteriorViewChange('street');
+                  } else {
+                    onCoffeeCamModeChange('mug_closeup');
+                    onInteriorViewChange('coffee_shop');
+                  }
+                }}
+                className={`col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap ${
+                  interiorView === 'coffee_shop'
                     ? 'border-white bg-white/25 text-white font-semibold'
                     : 'border-white/25 bg-black/20 text-white hover:bg-white/15'
                 }`}
               >
-                {opt.label}
+                <Coffee className="h-3.5 w-3.5 shrink-0" />
+                <span>{interiorView === 'coffee_shop' ? 'Coffee Mug View · Step Outside' : 'Hot Coffee Mug View'}</span>
               </button>
-            ))}
-
-            <button
-              type="button"
-              onClick={() => {
-                if (interiorView === 'coffee_shop') {
-                  onInteriorViewChange('street');
-                } else {
-                  onCoffeeCamModeChange('mug_closeup');
-                  onInteriorViewChange('coffee_shop');
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  onInteriorViewChange(interiorView === 'train_station' ? 'street' : 'train_station')
                 }
-              }}
-              className={`col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap ${
-                interiorView === 'coffee_shop'
-                  ? 'border-white bg-white/25 text-white font-semibold'
-                  : 'border-white/25 bg-black/20 text-white hover:bg-white/15'
-              }`}
-            >
-              <Coffee className="h-3.5 w-3.5 shrink-0" />
-              <span>{interiorView === 'coffee_shop' ? 'Coffee Mug View · Step Outside' : 'Hot Coffee Mug View'}</span>
-            </button>
+                className={`col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap ${
+                  interiorView === 'train_station'
+                    ? 'border-white bg-white/25 text-white font-semibold'
+                    : 'border-white/25 bg-black/20 text-white hover:bg-white/15'
+                }`}
+              >
+                <Train className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {interiorView === 'train_station' ? 'Station Hall · Step Outside' : 'Train Station Hall View'}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -479,7 +554,14 @@ export const ScreenOverlayMenu: React.FC<ScreenOverlayMenuProps> = ({
                   }`}
                 >
                   <span className="truncate text-xs font-medium">
-                    {char.name} · <span className="capitalize">{char.pose}</span>
+                    {char.name} ·{' '}
+                    <span className="capitalize">
+                      {char.insideBuilding === 'coffee_shop'
+                        ? 'Inside Café'
+                        : char.insideBuilding === 'train_station'
+                          ? 'Inside Station'
+                          : char.pose}
+                    </span>
                     {char.isSmoking ? ' · Smoke' : ''}
                     {(char.panicTimer ?? 0) > 0
                       ? ' · Panicking'
@@ -556,19 +638,21 @@ export const ScreenOverlayMenu: React.FC<ScreenOverlayMenuProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => onSendSelectedToShelter('shelter_trash_can')}
-                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-white/25 bg-black/20 px-2 py-1.5 text-xs font-medium text-white hover:bg-white/15 whitespace-nowrap"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Go Inside Trash Can</span>
-                </button>
+                {trashCanShelter && (
+                  <button
+                    type="button"
+                    onClick={() => onSendSelectedToShelter(trashCanShelter.id)}
+                    className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-md border border-white/25 bg-black/20 px-2 py-1.5 text-xs font-medium text-white hover:bg-white/15 whitespace-nowrap"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Go Inside Trash Can</span>
+                  </button>
+                )}
                 {selectedChar.stayPut && (
                   <button
                     type="button"
                     onClick={() => onMakeFree(selectedChar.id)}
-                    className="inline-flex items-center justify-center gap-1 rounded-md border border-white bg-white/25 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/35 whitespace-nowrap"
+                    className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-md border border-white bg-white/25 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/35 whitespace-nowrap"
                   >
                     <Unlock className="h-3.5 w-3.5" />
                     <span>Make Free</span>
@@ -579,9 +663,9 @@ export const ScreenOverlayMenu: React.FC<ScreenOverlayMenuProps> = ({
           )}
         </div>
 
-        {/* Six Unlit Shelters */}
+        {/* Map Shelters */}
         <div className="space-y-1.5 border-t border-white/15 pt-3">
-          <div className="font-medium text-white">Six Unlit Shelters</div>
+          <div className="font-medium text-white">Map Unlit Shelters ({town.shelters.length})</div>
           <div className="space-y-1.5">
             {town.shelters.map((shelter) => {
               const occupants = characters.filter((c) => c.occupiedShelterId === shelter.id);

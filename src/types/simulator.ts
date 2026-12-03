@@ -1,8 +1,17 @@
-export type TownId = 'junky_town' | 'japan_town' | 'harbor_pier' | 'metro_overpass';
+export type TownId =
+  | 'junky_town'
+  | 'japan_town'
+  | 'harbor_pier'
+  | 'metro_overpass'
+  | 'old_market'
+  | 'hillside_station'
+  | 'iron_junction'
+  | 'pinewood_depot'
+  | 'subterranean_terminal';
 
 export type WeatherMode = 'drizzle' | 'steady' | 'heavy' | 'thunderstorm' | 'deluge';
 
-export type InteriorViewMode = 'street' | 'coffee_shop' | 'window';
+export type InteriorViewMode = 'street' | 'coffee_shop' | 'train_station' | 'window';
 
 export type CoffeeShopCameraMode = 'wide' | 'mug_closeup';
 
@@ -25,7 +34,21 @@ export type ShelterKind =
   | 'wooden_bench'
   | 'wooden_table'
   | 'canvas_tent'
-  | 'bus_stop';
+  | 'bus_stop'
+  | 'big_umbrella'
+  | 'building_alcove'
+  | 'coffee_canopy'
+  | 'pier_pavilion'
+  | 'shrine_gate'
+  | 'boxcar_hideout'
+  | 'viaduct_arch'
+  | 'signal_shack'
+  | 'freight_container'
+  | 'platform_canopy'
+  | 'log_woodshed'
+  | 'hollow_tree'
+  | 'subway_kiosk'
+  | 'bridge_underpass';
 
 export type Facing = 1 | -1;
 
@@ -81,6 +104,7 @@ export interface BuildingDef {
   hasAcUnits?: boolean;
   hasDownspout?: boolean;
   isCoffeeShop?: boolean;
+  isTrainStation?: boolean;
   signText?: string;
 }
 
@@ -96,7 +120,11 @@ export interface JunkProp {
     | 'utility_pole'
     | 'streetlamp'
     | 'steam_vent'
-    | 'dock_bollard';
+    | 'dock_bollard'
+    | 'rail_signal'
+    | 'pine_tree'
+    | 'coal_cart'
+    | 'iron_hydrant';
   dripping?: boolean;
 }
 
@@ -146,6 +174,8 @@ export interface Character {
   targetSpotIndex: number | null;
   occupiedShelterId: string | null;
   occupiedSpotIndex: number | null;
+  targetIndoorRefuge?: 'coffee_shop' | 'train_station' | null;
+  insideBuilding?: 'coffee_shop' | 'train_station' | null;
   animTime: number;
   poseTimer: number;
   dryness: number;

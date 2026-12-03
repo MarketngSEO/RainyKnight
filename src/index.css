@@ -11,6 +11,18 @@
     font-family: var(--font-sans);
     background-color: #0b1018;
     color: #e2e8f0;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  select,
+  input[type='range'] {
+    touch-action: manipulation;
+  }
+
+  input[type='range'] {
+    min-height: 28px;
   }
 
   h1, h2, h3, .font-display {

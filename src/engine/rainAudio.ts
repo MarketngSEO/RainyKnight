@@ -240,6 +240,51 @@ export class RainAudioEngine {
     osc.stop(now + 0.055);
   }
 
+  public playCoffeeSlurp() {
+    if (!this.active || !this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+
+    // Gentle warm sipping / slurp breath through bandpass filter
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.playbackRate.value = 1.25;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 3.6;
+    filter.frequency.setValueAtTime(620, now);
+    filter.frequency.exponentialRampToValueAtTime(1650, now + 0.16);
+    filter.frequency.exponentialRampToValueAtTime(780, now + 0.42);
+
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.095, now + 0.07);
+    env.gain.linearRampToValueAtTime(0.068, now + 0.24);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+
+    src.connect(filter);
+    filter.connect(env);
+    env.connect(this.masterGain);
+    src.start(now);
+    src.stop(now + 0.52);
+
+    // Subtle soft ceramic saucer set-down clink after sipping
+    const clink = this.ctx.createOscillator();
+    const clinkEnv = this.ctx.createGain();
+    clink.type = 'triangle';
+    clink.frequency.setValueAtTime(1840, now + 0.58);
+    clink.frequency.exponentialRampToValueAtTime(1280, now + 0.65);
+
+    clinkEnv.gain.setValueAtTime(0.0001, now + 0.58);
+    clinkEnv.gain.linearRampToValueAtTime(0.016, now + 0.59);
+    clinkEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+
+    clink.connect(clinkEnv);
+    clinkEnv.connect(this.masterGain);
+    clink.start(now + 0.58);
+    clink.stop(now + 0.74);
+  }
+
   public playThunder(distanceFactor = 1) {
     if (!this.active || !this.ctx || !this.masterGain || !this.noiseBuffer) return;
     const now = this.ctx.currentTime;
@@ -285,6 +330,63 @@ export class RainAudioEngine {
     rumbleGain.connect(this.masterGain);
     rumbleSrc.start(now);
     rumbleSrc.stop(now + 4.0);
+  }
+
+  /**
+   * Long rolling background thunder cracks & distant echoes for default Thunderstorm / Max Deluge mode
+   * (distinct from manual targeted lightning strikes).
+   */
+  public playBackgroundThunder(intensity = 0.78) {
+    if (!this.active || !this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const muffle = this.indoor ? 0.48 : 1.0;
+
+    // Initial distant sky crack
+    const crackSrc = this.ctx.createBufferSource();
+    crackSrc.buffer = this.noiseBuffer;
+    crackSrc.playbackRate.value = 0.85;
+    const crackFilter = this.ctx.createBiquadFilter();
+    crackFilter.type = 'bandpass';
+    crackFilter.frequency.setValueAtTime(this.indoor ? 420 : 880, now);
+    crackFilter.frequency.exponentialRampToValueAtTime(110, now + 0.65);
+
+    const crackGain = this.ctx.createGain();
+    crackGain.gain.setValueAtTime(0.001, now);
+    crackGain.gain.linearRampToValueAtTime(0.24 * intensity * muffle, now + 0.06);
+    crackGain.gain.linearRampToValueAtTime(0.14 * intensity * muffle, now + 0.35);
+    crackGain.gain.exponentialRampToValueAtTime(0.0008, now + 1.15);
+
+    crackSrc.connect(crackFilter);
+    crackFilter.connect(crackGain);
+    crackGain.connect(this.masterGain);
+    crackSrc.start(now);
+    crackSrc.stop(now + 1.25);
+
+    // Long multi-wave rolling background rumble (up to 6.2s)
+    const rumbleSrc = this.ctx.createBufferSource();
+    rumbleSrc.buffer = this.noiseBuffer;
+    rumbleSrc.playbackRate.value = 0.36;
+
+    const rumbleFilter = this.ctx.createBiquadFilter();
+    rumbleFilter.type = 'lowpass';
+    rumbleFilter.frequency.setValueAtTime(this.indoor ? 115 : 175, now);
+    rumbleFilter.frequency.exponentialRampToValueAtTime(48, now + 5.6);
+
+    const rumbleGain = this.ctx.createGain();
+    const peak = 0.56 * intensity * (this.indoor ? 0.68 : 1.0);
+    rumbleGain.gain.setValueAtTime(0.001, now);
+    rumbleGain.gain.linearRampToValueAtTime(peak * 0.72, now + 0.28);
+    rumbleGain.gain.linearRampToValueAtTime(peak * 0.35, now + 1.1);
+    rumbleGain.gain.linearRampToValueAtTime(peak * 0.92, now + 1.85);
+    rumbleGain.gain.linearRampToValueAtTime(peak * 0.42, now + 3.1);
+    rumbleGain.gain.linearRampToValueAtTime(peak * 0.55, now + 3.9);
+    rumbleGain.gain.exponentialRampToValueAtTime(0.0008, now + 6.1);
+
+    rumbleSrc.connect(rumbleFilter);
+    rumbleFilter.connect(rumbleGain);
+    rumbleGain.connect(this.masterGain);
+    rumbleSrc.start(now);
+    rumbleSrc.stop(now + 6.2);
   }
 
   public stop() {
