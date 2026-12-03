@@ -5,9 +5,11 @@ import type {
   BuildingDef,
   Character,
   FloatingLeaf,
+  FlyingDebris,
   InteractionIcon,
   JunkProp,
   LightningBolt,
+  LightningImpact,
   PuddleDef,
   PuddleRipple,
   Raindrop,
@@ -72,8 +74,22 @@ export function drawSkyAndDistantSkyline(
 
   // Layered volumetric storm clouds
   const cloudShift = Math.floor(timeSec * 4.5) % VIEW_WIDTH;
-  const cloudDark = town.id === 'junky_town' ? '#101928' : '#080F1D';
-  const cloudMid = town.id === 'junky_town' ? '#172235' : '#0E172A';
+  const cloudDark =
+    town.id === 'junky_town'
+      ? '#101928'
+      : town.id === 'harbor_pier'
+        ? '#0E1926'
+        : town.id === 'metro_overpass'
+          ? '#111622'
+          : '#080F1D';
+  const cloudMid =
+    town.id === 'junky_town'
+      ? '#172235'
+      : town.id === 'harbor_pier'
+        ? '#172638'
+        : town.id === 'metro_overpass'
+          ? '#1A2132'
+          : '#0E172A';
   const cloudRim = flashAlpha > 0.15 ? '#94A3B8' : '#293B54';
   for (let i = -1; i < 5; i++) {
     const cx = i * 220 - (cloudShift % 220) - (Math.floor(camX * 0.12) % 220);
@@ -85,58 +101,162 @@ export function drawSkyAndDistantSkyline(
   }
 
   if (flashAlpha > 0.02) {
-    ctx.fillStyle = `rgba(186, 214, 255, ${(flashAlpha * 0.44).toFixed(2)})`;
+    ctx.fillStyle = `rgba(186, 214, 255, ${(flashAlpha * 0.48).toFixed(2)})`;
     ctx.fillRect(0, 0, VIEW_WIDTH, skyBottom);
   }
 
-  // Lightning bolts
+  // Multi-layered pixel lightning bolts (sky-only or world-targeted)
   for (const bolt of bolts) {
     const alpha = Math.min(1, bolt.life / bolt.maxLife);
-    for (const seg of bolt.segments) {
-      const sx1 = Math.round(seg.x1 - camX * 0.3);
+    const parallaxShift = bolt.isWorldSpace ? camX : camX * 0.3;
+    for (let idx = 0; idx < bolt.segments.length; idx++) {
+      const seg = bolt.segments[idx];
+      const isMain = idx < 11;
+      const sx1 = Math.round(seg.x1 - parallaxShift);
       const sy1 = Math.round(seg.y1);
-      const sx2 = Math.round(seg.x2 - camX * 0.3);
+      const sx2 = Math.round(seg.x2 - parallaxShift);
       const sy2 = Math.round(seg.y2);
       const steps = Math.max(Math.abs(sx2 - sx1), Math.abs(sy2 - sy1), 1);
       for (let s = 0; s <= steps; s++) {
         const bx = Math.round(sx1 + ((sx2 - sx1) * s) / steps);
         const by = Math.round(sy1 + ((sy2 - sy1) * s) / steps);
-        ctx.fillStyle = `rgba(224, 242, 254, ${alpha.toFixed(2)})`;
-        ctx.fillRect(bx, by, 2, 2);
+        if (bx < -20 || bx > VIEW_WIDTH + 20) continue;
+        if (isMain) {
+          ctx.fillStyle = `rgba(56, 189, 248, ${(alpha * 0.52).toFixed(2)})`;
+          ctx.fillRect(bx - 1, by - 1, 4, 4);
+        }
+        ctx.fillStyle = `rgba(240, 249, 255, ${alpha.toFixed(2)})`;
+        ctx.fillRect(bx, by, isMain ? 2 : 1, isMain ? 2 : 1);
       }
     }
   }
 
   // Far parallax skyline silhouettes with detailed rooftop structures & beacons
   const parallaxX = Math.floor(camX * 0.28);
-  const farColor = flashAlpha > 0.25 ? '#1B2538' : town.id === 'junky_town' ? '#121925' : '#0A101B';
-  for (let i = 0; i < 16; i++) {
-    const bx = i * 130 - (parallaxX % 130) - 60;
-    const bh = 95 + ((i * 37) % 85);
-    const bw = 88 + ((i * 23) % 34);
-    const by = skyBottom - bh - 16;
-    px(ctx, bx, by, bw, bh + 16, farColor);
+  const farColor =
+    flashAlpha > 0.25
+      ? '#1B2538'
+      : town.id === 'junky_town'
+        ? '#121925'
+        : town.id === 'harbor_pier'
+          ? '#0F1A27'
+          : town.id === 'metro_overpass'
+            ? '#121722'
+            : '#0A101B';
 
-    if (town.id === 'japan_town') {
-      px(ctx, bx - 6, by, bw + 12, 7, farColor);
-      px(ctx, bx + 6, by - 7, bw - 12, 7, farColor);
-    } else if (i % 3 === 0) {
-      px(ctx, bx + Math.floor(bw / 2), by - 20, 2, 20, farColor);
-      if (Math.sin(timeSec * 2.2 + i) > 0.2) {
-        px(ctx, bx + Math.floor(bw / 2), by - 22, 3, 2, '#EF4444');
-      }
+  if (town.hasHarborHorizon) {
+    // Distant dark harbor bay, cargo cranes, lighthouse beacon & coastal mist
+    const seaTop = skyBottom - 56;
+    px(ctx, 0, seaTop, VIEW_WIDTH, 56, '#09131E');
+    px(ctx, 0, seaTop, VIEW_WIDTH, 2, '#1E344A');
+    for (let sx = 12; sx < VIEW_WIDTH; sx += 44) {
+      const rippleShift = Math.round(Math.sin(timeSec * 2.1 + sx) * 2);
+      px(ctx, sx + rippleShift, seaTop + 9, 18, 1, '#2D4B66');
+      px(ctx, sx + 14 - rippleShift, seaTop + 18, 12, 1, '#1E364D');
     }
 
-    for (let wy = by + 14; wy < skyBottom - 44; wy += 22) {
-      for (let wx = bx + 14; wx < bx + bw - 16; wx += 18) {
-        if ((wx + wy + i) % 5 === 0) {
-          px(ctx, wx, wy, 5, 7, town.id === 'junky_town' ? '#9A5B13' : '#B4761A');
+    // Distant harbor cranes & breakwater warehouse silhouettes
+    for (let i = 0; i < 6; i++) {
+      const cx = i * 180 - (parallaxX % 180) + 20;
+      px(ctx, cx, seaTop - 44, 6, 44, '#0C1622');
+      px(ctx, cx + 22, seaTop - 36, 5, 36, '#0C1622');
+      px(ctx, cx - 10, seaTop - 46, 54, 4, '#0C1622');
+      px(ctx, cx + 34, seaTop - 52, 24, 3, '#152436');
+      px(ctx, cx + 10, seaTop - 20, 44, 20, '#0B141E');
+    }
+
+    // Coastal Lighthouse with sweeping fog-piercing amber beam
+    const lhX = 560 - Math.floor(camX * 0.16);
+    const lhY = seaTop - 78;
+    px(ctx, lhX - 5, lhY + 26, 16, 52, '#0D1724');
+    px(ctx, lhX - 3, lhY + 10, 12, 18, '#17283B');
+    px(ctx, lhX - 1, lhY + 2, 8, 8, '#FDE68A');
+    px(ctx, lhX - 4, lhY, 14, 3, '#0B121C');
+    const sweep = Math.sin(timeSec * 0.9);
+    if (sweep > -0.35) {
+      const beamAlpha = (0.08 + Math.max(0, sweep) * 0.12).toFixed(2);
+      const beamDir = sweep >= 0 ? 1 : -1;
+      ctx.fillStyle = `rgba(253, 224, 71, ${beamAlpha})`;
+      ctx.beginPath();
+      ctx.moveTo(lhX + 3, lhY + 5);
+      ctx.lineTo(lhX + beamDir * 240, lhY - 26);
+      ctx.lineTo(lhX + beamDir * 240, lhY + 34);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Sea mist band
+    ctx.fillStyle = 'rgba(148, 178, 204, 0.16)';
+    ctx.fillRect(0, skyBottom - 44, VIEW_WIDTH, 44);
+  } else {
+    for (let i = 0; i < 16; i++) {
+      const bx = i * 130 - (parallaxX % 130) - 60;
+      const bh = 95 + ((i * 37) % 85);
+      const bw = 88 + ((i * 23) % 34);
+      const by = skyBottom - bh - 16;
+      px(ctx, bx, by, bw, bh + 16, farColor);
+
+      if (town.id === 'japan_town') {
+        px(ctx, bx - 6, by, bw + 12, 7, farColor);
+        px(ctx, bx + 6, by - 7, bw - 12, 7, farColor);
+      } else if (i % 3 === 0) {
+        px(ctx, bx + Math.floor(bw / 2), by - 20, 2, 20, farColor);
+        if (Math.sin(timeSec * 2.2 + i) > 0.2) {
+          px(ctx, bx + Math.floor(bw / 2), by - 22, 3, 2, '#EF4444');
+        }
+      }
+
+      for (let wy = by + 14; wy < skyBottom - 44; wy += 22) {
+        for (let wx = bx + 14; wx < bx + bw - 16; wx += 18) {
+          if ((wx + wy + i) % 5 === 0) {
+            px(ctx, wx, wy, 5, 7, town.id === 'junky_town' ? '#9A5B13' : '#B4761A');
+          }
         }
       }
     }
   }
 
-  ctx.fillStyle = 'rgba(20, 30, 48, 0.24)';
+  // Elevated Steel Metro Overpass & Passing Illuminated Commuter Train
+  if (town.hasOverpass) {
+    const railY = Math.round(skyBottom * 0.56);
+    const overpassParallax = Math.floor(camX * 0.55);
+
+    // Concrete piers descending behind street buildings
+    for (let pxWorld = 40; pxWorld < 2200; pxWorld += 210) {
+      const sx = pxWorld - overpassParallax;
+      if (sx < -40 || sx > VIEW_WIDTH + 40) continue;
+      px(ctx, sx, railY + 14, 18, skyBottom - railY, '#0B1018');
+      px(ctx, sx + 2, railY + 14, 4, skyBottom - railY, '#1C2636');
+      px(ctx, sx - 6, railY + 12, 30, 6, '#151D2B');
+    }
+
+    // Animated passing metro train with warm windows & wet roof gleam
+    const trainCycle = (timeSec * 125) % (VIEW_WIDTH + 540);
+    const trainX = Math.round(trainCycle - 320);
+    for (let car = 0; car < 3; car++) {
+      const cx = trainX + car * 96;
+      if (cx > VIEW_WIDTH + 20 || cx + 92 < -20) continue;
+      px(ctx, cx, railY - 19, 90, 21, '#080B10');
+      px(ctx, cx + 1, railY - 18, 88, 19, '#1F2937');
+      px(ctx, cx + 1, railY - 18, 88, 2, '#475569');
+      px(ctx, cx + 1, railY - 4, 88, 2, '#B45309');
+      for (let w = 0; w < 5; w++) {
+        px(ctx, cx + 8 + w * 16, railY - 14, 10, 8, '#FBBF24');
+        px(ctx, cx + 10 + w * 16, railY - 13, 6, 5, '#FEF3C7');
+      }
+    }
+
+    // Steel truss girder rail deck
+    px(ctx, 0, railY + 2, VIEW_WIDTH, 12, '#090D14');
+    px(ctx, 0, railY + 3, VIEW_WIDTH, 2, '#334155');
+    px(ctx, 0, railY + 12, VIEW_WIDTH, 2, '#1E293B');
+    for (let tx = -(overpassParallax % 24); tx < VIEW_WIDTH + 24; tx += 24) {
+      px(ctx, tx, railY + 4, 2, 8, '#1B2536');
+      px(ctx, tx + 10, railY + 5, 3, 6, '#0E141F');
+    }
+  }
+
+  ctx.fillStyle = town.hasHarborHorizon ? 'rgba(24, 38, 56, 0.28)' : 'rgba(20, 30, 48, 0.24)';
   ctx.fillRect(0, skyBottom - 68, VIEW_WIDTH, 68);
 }
 
@@ -259,14 +379,23 @@ export function drawBuildings(
     } else {
       if (b.hasAwning && b.awningColor) {
         const ay = GROUND_Y - 84;
+        px(ctx, screenX + 8, ay - 1, b.width - 16, 15, '#090C11');
         px(ctx, screenX + 9, ay, b.width - 18, 12, b.awningColor);
         for (let sx = screenX + 15; sx < screenX + b.width - 18; sx += 12) {
           px(ctx, sx, ay, 6, 12, '#131A26');
         }
+        px(ctx, screenX + 9, ay, b.width - 18, 2, '#475569');
         px(ctx, screenX + 9, ay + 12, b.width - 18, 3, '#090D14');
+        // Hanging wet rain droplets off awning edge
+        for (let dx = screenX + 18; dx < screenX + b.width - 20; dx += 28) {
+          const dropLen = 2 + ((Math.floor(timeSec * 3) + dx) % 3);
+          px(ctx, dx, ay + 15, 1, dropLen, '#7DD3FC');
+        }
       }
+      px(ctx, screenX + b.width - 55, GROUND_Y - 52, 32, 52, '#07090E');
       px(ctx, screenX + b.width - 54, GROUND_Y - 51, 30, 51, '#0B0F16');
       px(ctx, screenX + b.width - 51, GROUND_Y - 48, 24, 48, '#131A24');
+      px(ctx, screenX + b.width - 33, GROUND_Y - 26, 2, 4, '#94A3B8');
     }
 
     if (b.hasLantern) {
@@ -443,15 +572,23 @@ function drawCoffeeShopStorefront(
   px(ctx, gx + Math.floor(gw * 0.7), gy, 3, 78, '#1E140E');
 
   const ay = gy - 15;
+  px(ctx, gx - 10, ay - 1, gw + 20, 17, '#090C11');
   px(ctx, gx - 9, ay, gw + 18, 13, '#451A03');
   for (let sx = gx - 6; sx < gx + gw + 9; sx += 15) {
     px(ctx, sx, ay, 7, 13, '#7C2D12');
   }
+  px(ctx, gx - 9, ay, gw + 18, 2, '#92400E');
   px(ctx, gx - 9, ay + 13, gw + 18, 3, '#090D14');
+  // Scalloped wet beads dripping from café awning
+  for (let dx = gx - 4; dx < gx + gw + 4; dx += 20) {
+    const bead = 2 + ((Math.floor(timeSec * 4) + dx) % 3);
+    px(ctx, dx, ay + 16, 1, bead, '#93C5FD');
+  }
 
   const signW = 82;
   const signX = gx + Math.floor(gw / 2) - Math.floor(signW / 2);
   const signY = ay - 21;
+  px(ctx, signX - 1, signY - 1, signW + 2, 20, '#090C11');
   px(ctx, signX, signY, signW, 18, hovered ? '#FBBF24' : '#291808');
   px(ctx, signX + 2, signY + 2, signW - 4, 14, hovered ? '#92400E' : '#451A03');
   ctx.fillStyle = hovered ? '#FFFBEB' : '#FDE68A';
@@ -471,11 +608,15 @@ export function drawGroundAndPuddles(
   camX: number,
   ripples: PuddleRipple[],
   timeSec: number,
-  flashAlpha: number
+  flashAlpha: number,
+  weather: WeatherMode = 'steady',
+  electrifiedPuddleX: number | null = null,
+  electrifiedPuddleTimer = 0
 ) {
-  px(ctx, 0, 315, VIEW_WIDTH, 24, '#18212E');
+  const wetStreet = weather === 'heavy' || weather === 'thunderstorm' || weather === 'deluge';
+  px(ctx, 0, 315, VIEW_WIDTH, 24, wetStreet ? '#131C29' : '#18212E');
   px(ctx, 0, 315, VIEW_WIDTH, 2, flashAlpha > 0.2 ? '#475569' : '#2A384D');
-  px(ctx, 0, GROUND_Y, VIEW_WIDTH, 3, flashAlpha > 0.2 ? '#64748B' : town.curbHighlight);
+  px(ctx, 0, GROUND_Y, VIEW_WIDTH, 3, flashAlpha > 0.2 ? '#64748B' : wetStreet ? '#4E6582' : town.curbHighlight);
   px(ctx, 0, GROUND_Y + 3, VIEW_WIDTH, 3, town.curbShadow);
 
   const startJoint = Math.floor(camX / 54) * 54;
@@ -489,6 +630,18 @@ export function drawGroundAndPuddles(
   px(ctx, 0, GROUND_Y + 34, VIEW_WIDTH, 28, town.pavementMid);
   px(ctx, 0, GROUND_Y + 62, VIEW_WIDTH, LOGICAL_HEIGHT - (GROUND_Y + 62), town.pavementBottom);
 
+  // Flowing rainwater sheets & wet specular streaks across road during heavy storms
+  if (wetStreet) {
+    const flowCount = weather === 'deluge' ? 26 : 14;
+    const flowShift = Math.floor(timeSec * (weather === 'deluge' ? 110 : 70));
+    for (let i = 0; i < flowCount; i++) {
+      const fx = ((i * 63 - (flowShift % 63) - Math.floor(camX % 63) + VIEW_WIDTH) % VIEW_WIDTH);
+      const fy = GROUND_Y + 9 + ((i * 19) % 74);
+      const fw = 18 + (i % 4) * 10;
+      px(ctx, fx, fy, fw, 1, flashAlpha > 0.2 ? '#7DD3FC' : '#324863');
+    }
+  }
+
   if (town.stoneStyle === 'cobble_stone') {
     const startCol = Math.floor(camX / 28) * 28;
     for (let row = 0; row < 7; row++) {
@@ -499,6 +652,28 @@ export function drawGroundAndPuddles(
         px(ctx, sx, ry, 26, 1, '#0C111A');
         px(ctx, sx, ry, 1, 11, '#0C111A');
         px(ctx, sx + 3, ry + 3, 9, 2, flashAlpha > 0.2 ? '#475569' : '#263348');
+      }
+    }
+  } else if (town.stoneStyle === 'dock_stone') {
+    // Timber wharf curb planks + granite harbor quay blocks
+    const startPlank = Math.floor(camX / 36) * 36;
+    for (let wx = startPlank; wx < camX + VIEW_WIDTH + 36; wx += 36) {
+      const sx = Math.round(wx - camX);
+      px(ctx, sx, 316, 34, 22, '#1A1614');
+      px(ctx, sx + 1, 317, 32, 3, '#332924');
+      px(ctx, sx + 2, 324, 30, 1, '#0D0B0A');
+      px(ctx, sx + 2, 331, 30, 1, '#0D0B0A');
+      px(ctx, sx + 4, 335, 3, 2, '#64748B');
+    }
+    const startStone = Math.floor(camX / 44) * 44;
+    for (let row = 0; row < 6; row++) {
+      const ry = GROUND_Y + 8 + row * 14;
+      const stagger = (row % 2) * 22;
+      for (let wx = startStone - 44; wx < camX + VIEW_WIDTH + 44; wx += 44) {
+        const sx = Math.round(wx + stagger - camX);
+        px(ctx, sx, ry, 42, 1, '#0B111A');
+        px(ctx, sx, ry, 1, 13, '#0B111A');
+        px(ctx, sx + 5, ry + 3, 14, 2, flashAlpha > 0.2 ? '#526A85' : '#26374A');
       }
     }
   } else {
@@ -514,7 +689,11 @@ export function drawGroundAndPuddles(
   }
 
   for (const pud of town.puddles) {
-    drawPuddle(ctx, pud, camX, timeSec, flashAlpha);
+    const isElectrified =
+      electrifiedPuddleTimer > 0 &&
+      electrifiedPuddleX !== null &&
+      Math.abs(pud.x - electrifiedPuddleX) < 12;
+    drawPuddle(ctx, pud, camX, timeSec, flashAlpha, isElectrified);
   }
 
   for (const r of ripples) {
@@ -539,36 +718,46 @@ function drawPuddle(
   pud: PuddleDef,
   camX: number,
   timeSec: number,
-  flashAlpha: number
+  flashAlpha: number,
+  isElectrified = false
 ) {
   const cx = Math.round(pud.x - camX);
   const cy = Math.round(pud.y);
   if (cx + pud.rx < -15 || cx - pud.rx > VIEW_WIDTH + 15) return;
 
-  const waterFill = flashAlpha > 0.2 ? '#2B4263' : '#0F1826';
+  const waterFill = isElectrified ? '#1E3A5F' : flashAlpha > 0.2 ? '#2B4263' : '#0E1726';
+  const waterMid = isElectrified ? '#38BDF8' : flashAlpha > 0.2 ? '#3B567E' : '#18253A';
   for (let dy = -pud.ry; dy <= pud.ry; dy++) {
     const normY = dy / pud.ry;
     const halfW = Math.floor(pud.rx * Math.sqrt(Math.max(0, 1 - normY * normY)));
     if (halfW <= 0) continue;
-    px(ctx, cx - halfW - 2, cy + dy, halfW * 2 + 4, 1, '#2A3A4F');
-    px(ctx, cx - halfW, cy + dy, halfW * 2, 1, waterFill);
+    px(ctx, cx - halfW - 3, cy + dy, halfW * 2 + 6, 1, '#090C11');
+    px(ctx, cx - halfW - 1, cy + dy, halfW * 2 + 2, 1, isElectrified ? '#7DD3FC' : '#33465F');
+    px(ctx, cx - halfW, cy + dy, halfW * 2, 1, dy < 0 ? waterMid : waterFill);
   }
 
-  if (pud.reflectionColor) {
+  if (isElectrified) {
+    for (let a = 0; a < 5; a++) {
+      const arcX = cx - Math.floor(pud.rx * 0.6) + Math.floor(((timeSec * 90 + a * 23) % (pud.rx * 1.2)));
+      const arcY = cy + (((a * 5 + Math.floor(timeSec * 30)) % (pud.ry)) - Math.floor(pud.ry / 2));
+      px(ctx, arcX, arcY, 7, 2, '#E0F2FE');
+      px(ctx, arcX + 3, arcY - 2, 4, 2, '#38BDF8');
+    }
+  } else if (pud.reflectionColor) {
     const shimmer = Math.round(Math.sin(timeSec * 3.8 + pud.x * 0.1) * 1.5);
-    const rw = Math.max(10, Math.floor(pud.rx * 0.5));
+    const rw = Math.max(12, Math.floor(pud.rx * 0.54));
     px(ctx, cx - Math.floor(rw / 2) + shimmer, cy - 3, rw, 2, pud.reflectionColor);
     px(ctx, cx - Math.floor(rw / 3) - shimmer, cy + 2, Math.floor(rw * 0.7), 1, pud.reflectionColor);
-    px(ctx, cx - 4 + shimmer, cy + 5, 9, 1, '#92400E');
+    px(ctx, cx - 5 + shimmer, cy + 5, 10, 1, '#92400E');
   }
 
   px(
     ctx,
-    cx - Math.floor(pud.rx * 0.55),
+    cx - Math.floor(pud.rx * 0.6),
     cy - pud.ry + 2,
-    Math.floor(pud.rx * 0.5),
+    Math.floor(pud.rx * 0.55),
     1,
-    flashAlpha > 0.2 ? '#93C5FD' : '#475E7A'
+    flashAlpha > 0.2 || isElectrified ? '#BAE6FD' : '#6482A8'
   );
 }
 
@@ -576,7 +765,9 @@ export function drawProps(
   ctx: CanvasRenderingContext2D,
   props: JunkProp[],
   camX: number,
-  timeSec: number
+  timeSec: number,
+  shortedLampX: number | null = null,
+  shortedLampTimer = 0
 ) {
   for (const p of props) {
     const sx = Math.round(p.x - camX);
@@ -590,18 +781,21 @@ export function drawProps(
         break;
       }
       case 'tires': {
-        drawTire(ctx, sx, CHAR_GROUND_Y - 12, 24, 12);
-        drawTire(ctx, sx + 3, CHAR_GROUND_Y - 21, 22, 10);
-        px(ctx, sx + 27, CHAR_GROUND_Y - 22, 10, 22, '#11161F');
-        px(ctx, sx + 29, CHAR_GROUND_Y - 20, 7, 19, '#1D2430');
+        drawTire(ctx, sx, CHAR_GROUND_Y - 12, 25, 12);
+        drawTire(ctx, sx + 3, CHAR_GROUND_Y - 21, 23, 10);
+        px(ctx, sx + 26, CHAR_GROUND_Y - 23, 12, 23, '#090C11');
+        px(ctx, sx + 27, CHAR_GROUND_Y - 22, 10, 22, '#151B26');
+        px(ctx, sx + 29, CHAR_GROUND_Y - 20, 7, 19, '#232C3C');
         px(ctx, sx + 32, CHAR_GROUND_Y - 14, 3, 9, '#090D14');
         break;
       }
       case 'pipes': {
+        px(ctx, sx - 1, CHAR_GROUND_Y - 58, 8, 58, '#090C11');
         px(ctx, sx, CHAR_GROUND_Y - 57, 6, 57, '#3B2B26');
-        px(ctx, sx + 2, CHAR_GROUND_Y - 57, 2, 57, '#5C3D31');
+        px(ctx, sx + 2, CHAR_GROUND_Y - 57, 2, 57, '#6B483A');
+        px(ctx, sx + 6, CHAR_GROUND_Y - 37, 25, 7, '#090C11');
         px(ctx, sx + 6, CHAR_GROUND_Y - 36, 24, 5, '#3B2B26');
-        px(ctx, sx + 6, CHAR_GROUND_Y - 36, 24, 2, '#6B483A');
+        px(ctx, sx + 6, CHAR_GROUND_Y - 36, 24, 2, '#785142');
         if (p.dripping) {
           const dropPhase = (timeSec * 2.4 + p.x) % 1;
           const dy = CHAR_GROUND_Y - 31 + Math.floor(dropPhase * 31);
@@ -610,42 +804,94 @@ export function drawProps(
         break;
       }
       case 'cardboard': {
+        px(ctx, sx - 1, CHAR_GROUND_Y - 16, 26, 16, '#090C11');
         px(ctx, sx, CHAR_GROUND_Y - 15, 24, 15, '#4A3828');
-        px(ctx, sx + 2, CHAR_GROUND_Y - 13, 20, 3, '#634B35');
+        px(ctx, sx + 2, CHAR_GROUND_Y - 13, 20, 3, '#6D523A');
+        px(ctx, sx + 14, CHAR_GROUND_Y - 10, 23, 10, '#090C11');
         px(ctx, sx + 15, CHAR_GROUND_Y - 9, 21, 9, '#3B2C1F');
         break;
       }
       case 'drain_grate': {
-        px(ctx, sx, GROUND_Y + 5, 30, 6, '#090C12');
+        px(ctx, sx - 1, GROUND_Y + 4, 32, 8, '#070A0F');
         for (let gx = sx + 3; gx < sx + 28; gx += 4) {
-          px(ctx, gx, GROUND_Y + 6, 2, 3, '#2B3647');
+          px(ctx, gx, GROUND_Y + 6, 2, 3, '#3B495E');
         }
         break;
       }
       case 'utility_pole': {
-        px(ctx, sx, 20, 9, CHAR_GROUND_Y - 20, '#111621');
-        px(ctx, sx + 2, 20, 3, CHAR_GROUND_Y - 20, '#222C3D');
-        px(ctx, sx - 15, 48, 39, 4, '#171E2C');
+        px(ctx, sx - 1, 19, 11, CHAR_GROUND_Y - 19, '#090C11');
+        px(ctx, sx, 20, 9, CHAR_GROUND_Y - 20, '#131926');
+        px(ctx, sx + 2, 20, 3, CHAR_GROUND_Y - 20, '#273347');
+        px(ctx, sx - 16, 47, 41, 6, '#090C11');
+        px(ctx, sx - 15, 48, 39, 4, '#1B2333');
         px(ctx, sx - 12, 62, 33, 3, '#171E2C');
-        px(ctx, sx - 13, 45, 3, 3, '#475569');
-        px(ctx, sx + 20, 45, 3, 3, '#475569');
+        px(ctx, sx - 13, 45, 3, 3, '#64748B');
+        px(ctx, sx + 20, 45, 3, 3, '#64748B');
         px(ctx, sx + 9, 72, 12, 18, '#1E293B');
-        px(ctx, sx + 11, 74, 3, 14, '#334155');
+        px(ctx, sx + 11, 74, 3, 14, '#3B4B61');
+        break;
+      }
+      case 'steam_vent': {
+        px(ctx, sx - 1, GROUND_Y + 4, 28, 7, '#070A0F');
+        px(ctx, sx, GROUND_Y + 5, 26, 5, '#1E293B');
+        for (let gx = sx + 3; gx < sx + 24; gx += 4) {
+          px(ctx, gx, GROUND_Y + 6, 2, 3, '#475569');
+        }
+        // Rising street steam wisps
+        for (let w = 0; w < 6; w++) {
+          const rise = (timeSec * 22 + w * 9 + p.x * 0.1) % 44;
+          const drift = Math.round(Math.sin(timeSec * 2.4 + w + rise * 0.12) * 5);
+          const alpha = Math.max(0, 0.36 - rise * 0.008);
+          ctx.fillStyle = `rgba(203, 213, 225, ${alpha.toFixed(2)})`;
+          ctx.fillRect(Math.round(sx + 6 + w * 2 + drift), Math.round(GROUND_Y + 2 - rise), 4, 3);
+        }
+        break;
+      }
+      case 'dock_bollard': {
+        px(ctx, sx - 1, CHAR_GROUND_Y - 22, 16, 22, '#090C11');
+        px(ctx, sx, CHAR_GROUND_Y - 20, 14, 20, '#27313F');
+        px(ctx, sx + 2, CHAR_GROUND_Y - 19, 4, 18, '#475569');
+        px(ctx, sx - 2, CHAR_GROUND_Y - 24, 18, 5, '#090C11');
+        px(ctx, sx - 1, CHAR_GROUND_Y - 23, 16, 3, '#64748B');
+        // Wet coiled hemp mooring rope
+        px(ctx, sx - 2, CHAR_GROUND_Y - 12, 18, 4, '#5C432D');
+        px(ctx, sx - 1, CHAR_GROUND_Y - 11, 16, 2, '#8C6645');
+        px(ctx, sx + 12, CHAR_GROUND_Y - 8, 5, 8, '#5C432D');
         break;
       }
       case 'streetlamp': {
-        px(ctx, sx, CHAR_GROUND_Y - 114, 4, 114, '#131922');
-        px(ctx, sx - 3, CHAR_GROUND_Y - 9, 10, 9, '#1E293B');
-        px(ctx, sx, CHAR_GROUND_Y - 117, 12, 3, '#1E293B');
+        const isShorted =
+          shortedLampTimer > 0 && shortedLampX !== null && Math.abs(p.x - shortedLampX) < 16;
+        const lampFlicker = isShorted ? Math.sin(timeSec * 38) > 0.45 : true;
+        px(ctx, sx - 1, CHAR_GROUND_Y - 115, 6, 115, '#090C11');
+        px(ctx, sx, CHAR_GROUND_Y - 114, 4, 114, '#18202C');
+        px(ctx, sx - 3, CHAR_GROUND_Y - 9, 10, 9, '#232F42');
+        px(ctx, sx, CHAR_GROUND_Y - 118, 13, 4, '#090C11');
+        px(ctx, sx, CHAR_GROUND_Y - 117, 12, 3, '#29374A');
         px(ctx, sx + 8, CHAR_GROUND_Y - 114, 9, 11, '#0F172A');
-        px(ctx, sx + 9, CHAR_GROUND_Y - 112, 6, 7, '#FBBF24');
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.08)';
-        ctx.beginPath();
-        ctx.moveTo(sx + 12, CHAR_GROUND_Y - 105);
-        ctx.lineTo(sx - 30, CHAR_GROUND_Y + 28);
-        ctx.lineTo(sx + 54, CHAR_GROUND_Y + 28);
-        ctx.closePath();
-        ctx.fill();
+        px(
+          ctx,
+          sx + 9,
+          CHAR_GROUND_Y - 112,
+          6,
+          7,
+          isShorted ? (lampFlicker ? '#7DD3FC' : '#1E293B') : '#FBBF24'
+        );
+        if (isShorted && Math.sin(timeSec * 24) > 0.2) {
+          px(ctx, sx + 14, CHAR_GROUND_Y - 110, 3, 2, '#E0F2FE');
+          px(ctx, sx + 7, CHAR_GROUND_Y - 104, 2, 3, '#38BDF8');
+        }
+        const drip = 2 + (Math.floor(timeSec * 3 + sx) % 3);
+        px(ctx, sx + 12, CHAR_GROUND_Y - 103, 1, drip, '#7DD3FC');
+        if (lampFlicker) {
+          ctx.fillStyle = isShorted ? 'rgba(56, 189, 248, 0.14)' : 'rgba(251, 191, 36, 0.08)';
+          ctx.beginPath();
+          ctx.moveTo(sx + 12, CHAR_GROUND_Y - 105);
+          ctx.lineTo(sx - 30, CHAR_GROUND_Y + 28);
+          ctx.lineTo(sx + 54, CHAR_GROUND_Y + 28);
+          ctx.closePath();
+          ctx.fill();
+        }
         break;
       }
     }
@@ -653,46 +899,57 @@ export function drawProps(
 }
 
 function drawCrate(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  px(ctx, x - 1, y - 1, w + 2, h + 2, '#090C11');
   px(ctx, x, y, w, h, '#2E231B');
   px(ctx, x + 2, y + 2, w - 4, h - 4, '#493628');
-  px(ctx, x + 3, y + 3, w - 6, 3, '#5E4634');
-  px(ctx, x + 3, y + h - 6, w - 6, 3, '#5E4634');
-  for (let i = 3; i < Math.min(w, h) - 3; i += 2) {
-    px(ctx, x + i, y + i, 3, 2, '#3D2D21');
+  px(ctx, x + 2, y + 2, w - 4, 2, '#694F3B');
+  px(ctx, x + 3, y + h - 5, w - 6, 3, '#5E4634');
+  for (let i = 3; i < Math.min(w, h) - 4; i += 2) {
+    px(ctx, x + i, y + i, 2, 2, '#3D2D21');
+    px(ctx, x + w - 3 - i, y + i, 2, 2, '#3D2D21');
   }
 }
 
 function drawTire(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  px(ctx, x - 1, y - 1, w + 2, h + 2, '#070A0F');
   px(ctx, x, y, w, h, '#0B0E14');
   px(ctx, x + 2, y + 2, w - 4, h - 4, '#1B222E');
   px(ctx, x + 6, y + 3, w - 12, h - 6, '#090C11');
-  px(ctx, x + 3, y + 2, w - 6, 1, '#2D3748');
+  px(ctx, x + 3, y + 2, w - 6, 1, '#3B485E');
+  for (let tx = x + 4; tx < x + w - 4; tx += 4) {
+    px(ctx, tx, y + h - 2, 2, 1, '#070A0F');
+  }
 }
 
 export function drawShelterBack(
   ctx: CanvasRenderingContext2D,
   shelter: Shelter,
   camX: number,
-  isSelected: boolean
+  isSelected: boolean,
+  trashRattleX = 0
 ) {
-  const sx = Math.round(shelter.x - camX);
+  const jitter = shelter.kind === 'trash_can' ? trashRattleX : 0;
+  const sx = Math.round(shelter.x - camX + jitter);
   if (sx + shelter.width < -45 || sx > VIEW_WIDTH + 45) return;
   const gy = CHAR_GROUND_Y;
 
   switch (shelter.kind) {
     case 'trash_can': {
+      px(ctx, sx + 4, gy - 39, 34, 39, '#07090D');
       px(ctx, sx + 5, gy - 38, 32, 38, '#070A0F');
       px(ctx, sx + 6, gy - 36, 30, 6, '#111824');
+      px(ctx, sx - 1, gy - 46, 35, 5, '#090C11');
       px(ctx, sx, gy - 45, 33, 4, '#526175');
-      px(ctx, sx + 3, gy - 48, 27, 3, '#3D4B5E');
-      px(ctx, sx + 12, gy - 51, 9, 3, '#64748B');
+      px(ctx, sx + 3, gy - 48, 27, 3, '#64748B');
+      px(ctx, sx + 12, gy - 51, 9, 3, '#94A3B8');
       break;
     }
 
     case 'garbage_mound': {
-      px(ctx, sx + 12, gy - 39, 6, 39, '#3D2E22');
-      px(ctx, sx + 24, gy - 44, 6, 44, '#2D2219');
-      px(ctx, sx + 15, gy - 24, 48, 24, '#070A0F');
+      px(ctx, sx + 11, gy - 40, 8, 40, '#090C11');
+      px(ctx, sx + 12, gy - 39, 6, 39, '#4A3828');
+      px(ctx, sx + 24, gy - 44, 6, 44, '#36291D');
+      px(ctx, sx + 15, gy - 24, 48, 24, '#05070B');
       drawTrashBag(ctx, sx + 3, gy - 27, 24, 27);
       drawTrashBag(ctx, sx + 51, gy - 30, 24, 30);
       drawTrashBag(ctx, sx + 27, gy - 39, 27, 24);
@@ -700,21 +957,28 @@ export function drawShelterBack(
     }
 
     case 'wooden_bench': {
-      px(ctx, sx + 6, gy - 16, shelter.width - 12, 16, '#070A0F');
+      px(ctx, sx + 6, gy - 16, shelter.width - 12, 16, '#05070B');
+      px(ctx, sx + 8, gy - 39, 7, 39, '#090C11');
       px(ctx, sx + 9, gy - 38, 5, 38, '#1B222D');
-      px(ctx, sx + shelter.width - 14, gy - 38, 5, 38, '#1B222D');
+      px(ctx, sx + shelter.width - 15, gy - 39, 7, 39, '#090C11');
+      px(ctx, shelter.width + sx - 14, gy - 38, 5, 38, '#1B222D');
+      px(ctx, sx + 2, gy - 37, shelter.width - 4, 8, '#090C11');
       px(ctx, sx + 3, gy - 36, shelter.width - 6, 6, '#4B3728');
-      px(ctx, sx + 3, gy - 36, shelter.width - 6, 2, '#634A37');
+      px(ctx, sx + 3, gy - 36, shelter.width - 6, 2, '#735742');
+      px(ctx, sx + 2, gy - 28, shelter.width - 4, 8, '#090C11');
       px(ctx, sx + 3, gy - 27, shelter.width - 6, 6, '#3F2E21');
-      px(ctx, sx + 3, gy - 27, shelter.width - 6, 2, '#584130');
+      px(ctx, sx + 3, gy - 27, shelter.width - 6, 2, '#624936');
+      px(ctx, sx - 1, gy - 17, shelter.width + 2, 6, '#090C11');
       px(ctx, sx, gy - 16, shelter.width, 4, '#543E2D');
-      px(ctx, sx, gy - 16, shelter.width, 2, '#6D523D');
+      px(ctx, sx, gy - 16, shelter.width, 2, '#7A5D46');
       break;
     }
 
     case 'wooden_table': {
-      px(ctx, sx + 6, gy - 30, shelter.width - 12, 30, '#070A0F');
+      px(ctx, sx + 6, gy - 30, shelter.width - 12, 30, '#05070B');
+      px(ctx, sx + 7, gy - 31, 6, 31, '#090C11');
       px(ctx, sx + 8, gy - 30, 4, 30, '#2C2118');
+      px(ctx, sx + shelter.width - 13, gy - 31, 6, 31, '#090C11');
       px(ctx, sx + shelter.width - 12, gy - 30, 4, 30, '#2C2118');
       break;
     }
@@ -724,9 +988,19 @@ export function drawShelterBack(
       for (let row = 0; row < shelter.height; row++) {
         const t = row / shelter.height;
         const halfW = Math.max(3, Math.floor((shelter.width / 2) * t));
-        px(ctx, mid - halfW, gy - shelter.height + row, halfW * 2, 1, '#26302A');
-        px(ctx, mid - 2, gy - shelter.height + row, 3, 1, '#344239');
+        px(ctx, mid - halfW - 1, gy - shelter.height + row, halfW * 2 + 2, 1, '#090C11');
+        px(ctx, mid - halfW, gy - shelter.height + row, halfW * 2, 1, '#2D3830');
+        // Shaded vertical fabric creases
+        if (halfW > 14) {
+          px(ctx, mid - Math.floor(halfW * 0.65), gy - shelter.height + row, 2, 1, '#1E2620');
+          px(ctx, mid + Math.floor(halfW * 0.55), gy - shelter.height + row, 2, 1, '#1E2620');
+        }
+        px(ctx, mid - 2, gy - shelter.height + row, 4, 1, '#435449');
       }
+      // Square stitched patch on left slope
+      px(ctx, mid - 26, gy - 44, 14, 12, '#090C11');
+      px(ctx, mid - 25, gy - 43, 12, 10, '#3D4B41');
+      // Pitch-black unlit entrance
       for (let row = 15; row < shelter.height; row++) {
         const t = (row - 15) / (shelter.height - 15);
         const halfOpen = Math.max(2, Math.floor(26 * t));
@@ -736,15 +1010,20 @@ export function drawShelterBack(
     }
 
     case 'bus_stop': {
-      px(ctx, sx + 6, gy - 81, shelter.width - 12, 81, '#080C12');
-      px(ctx, sx + 9, gy - 75, shelter.width - 18, 69, '#0E141D');
+      px(ctx, sx + 6, gy - 81, shelter.width - 12, 81, '#070A0F');
+      px(ctx, sx + 9, gy - 75, shelter.width - 18, 69, '#0D131C');
       px(ctx, sx + 48, gy - 75, 3, 69, '#1B2432');
       px(ctx, sx + 96, gy - 75, 3, 69, '#1B2432');
-      px(ctx, sx + 21, gy - 57, 15, 2, '#2B384A');
-      px(ctx, sx + 36, gy - 55, 8, 2, '#2B384A');
-      px(ctx, sx + 69, gy - 42, 18, 2, '#2B384A');
-      px(ctx, sx + 15, gy - 15, 81, 4, '#4B3829');
-      px(ctx, sx + 15, gy - 15, 81, 2, '#614A38');
+      // Jagged cracked glass pane highlights like reference image
+      px(ctx, sx + 18, gy - 58, 18, 2, '#3B4F6B');
+      px(ctx, sx + 21, gy - 56, 2, 14, '#2B384A');
+      px(ctx, sx + 36, gy - 55, 8, 2, '#3B4F6B');
+      px(ctx, sx + 69, gy - 42, 18, 2, '#3B4F6B');
+      px(ctx, sx + 74, gy - 40, 2, 10, '#2B384A');
+      // Bench inside bus stop
+      px(ctx, sx + 14, gy - 16, 83, 6, '#090C11');
+      px(ctx, sx + 15, gy - 15, 81, 4, '#543E2D');
+      px(ctx, sx + 15, gy - 15, 81, 2, '#755841');
       px(ctx, sx + 21, gy - 11, 5, 11, '#222A36');
       px(ctx, sx + 84, gy - 11, 5, 11, '#222A36');
       break;
@@ -767,20 +1046,28 @@ export function drawShelterBack(
   }
 }
 
-export function drawShelterFront(ctx: CanvasRenderingContext2D, shelter: Shelter, camX: number) {
-  const sx = Math.round(shelter.x - camX);
+export function drawShelterFront(
+  ctx: CanvasRenderingContext2D,
+  shelter: Shelter,
+  camX: number,
+  trashRattleX = 0
+) {
+  const jitter = shelter.kind === 'trash_can' ? trashRattleX : 0;
+  const sx = Math.round(shelter.x - camX + jitter);
   if (sx + shelter.width < -45 || sx > VIEW_WIDTH + 45) return;
   const gy = CHAR_GROUND_Y;
 
   switch (shelter.kind) {
     case 'trash_can': {
+      px(ctx, sx + 2, gy - 25, 38, 25, '#090C11');
       px(ctx, sx + 3, gy - 24, 36, 24, '#2A3340');
-      px(ctx, sx + 6, gy - 22, 9, 21, '#475569');
+      px(ctx, sx + 6, gy - 22, 9, 21, '#526175');
       px(ctx, sx + 28, gy - 22, 8, 21, '#1E2530');
+      px(ctx, sx + 1, gy - 27, 40, 4, '#090C11');
       px(ctx, sx + 2, gy - 26, 38, 3, '#64748B');
-      px(ctx, sx + 11, gy - 21, 2, 18, '#18202B');
-      px(ctx, sx + 20, gy - 21, 2, 18, '#364152');
-      px(ctx, sx + 29, gy - 21, 2, 18, '#18202B');
+      px(ctx, sx + 11, gy - 21, 2, 18, '#141B24');
+      px(ctx, sx + 20, gy - 21, 2, 18, '#3B485B');
+      px(ctx, sx + 29, gy - 21, 2, 18, '#141B24');
       px(ctx, sx + 16, gy - 13, 6, 3, '#121821');
       break;
     }
@@ -788,23 +1075,30 @@ export function drawShelterFront(ctx: CanvasRenderingContext2D, shelter: Shelter
     case 'garbage_mound': {
       drawTrashBag(ctx, sx + 2, gy - 20, 21, 20);
       drawTrashBag(ctx, sx + 55, gy - 21, 21, 21);
+      px(ctx, sx + 63, gy - 19, 11, 19, '#090C11');
       px(ctx, sx + 64, gy - 18, 9, 18, '#0F141D');
       px(ctx, sx + 66, gy - 16, 6, 15, '#1E2736');
       break;
     }
 
     case 'wooden_bench': {
-      px(ctx, sx, gy - 14, shelter.width, 3, '#3C2B1F');
-      px(ctx, sx + 5, gy - 11, 4, 11, '#151B24');
-      px(ctx, sx + shelter.width - 9, gy - 11, 4, 11, '#151B24');
+      px(ctx, sx - 1, gy - 15, shelter.width + 2, 5, '#090C11');
+      px(ctx, sx, gy - 14, shelter.width, 3, '#4A3628');
+      px(ctx, sx + 4, gy - 11, 6, 11, '#090C11');
+      px(ctx, sx + 5, gy - 11, 4, 11, '#1A222E');
+      px(ctx, sx + shelter.width - 10, gy - 11, 6, 11, '#090C11');
+      px(ctx, sx + shelter.width - 9, gy - 11, 4, 11, '#1A222E');
       break;
     }
 
     case 'wooden_table': {
+      px(ctx, sx - 1, gy - 37, shelter.width + 2, 8, '#090C11');
       px(ctx, sx, gy - 36, shelter.width, 6, '#543F2F');
-      px(ctx, sx, gy - 36, shelter.width, 2, '#6E533E');
+      px(ctx, sx, gy - 36, shelter.width, 2, '#785B45');
       px(ctx, sx, gy - 31, shelter.width, 2, '#312319');
+      px(ctx, sx + 4, gy - 30, 6, 30, '#090C11');
       px(ctx, sx + 5, gy - 30, 4, 30, '#443326');
+      px(ctx, sx + shelter.width - 10, gy - 30, 6, 30, '#090C11');
       px(ctx, sx + shelter.width - 9, gy - 30, 4, 30, '#443326');
       break;
     }
@@ -814,26 +1108,45 @@ export function drawShelterFront(ctx: CanvasRenderingContext2D, shelter: Shelter
       for (let row = 15; row < shelter.height; row++) {
         const t = (row - 15) / (shelter.height - 15);
         const flapEdge = Math.floor(26 * t);
-        px(ctx, mid - flapEdge - 6, gy - shelter.height + row, 7, 1, '#35433A');
-        px(ctx, mid + flapEdge - 1, gy - shelter.height + row, 7, 1, '#1D2520');
+        px(ctx, mid - flapEdge - 7, gy - shelter.height + row, 8, 1, '#090C11');
+        px(ctx, mid - flapEdge - 6, gy - shelter.height + row, 7, 1, '#3B4B40');
+        px(ctx, mid + flapEdge - 1, gy - shelter.height + row, 8, 1, '#090C11');
+        px(ctx, mid + flapEdge, gy - shelter.height + row, 6, 1, '#202923');
       }
-      px(ctx, sx - 3, gy - 3, 6, 3, '#475569');
-      px(ctx, sx + shelter.width - 3, gy - 3, 6, 3, '#475569');
+      // Guy-ropes and wooden tent pegs
+      for (let i = 0; i < 6; i++) {
+        px(ctx, sx - 5 + i, gy - 6 + i, 1, 1, '#475569');
+        px(ctx, sx + shelter.width + 4 - i, gy - 6 + i, 1, 1, '#475569');
+      }
+      px(ctx, sx - 6, gy - 3, 5, 3, '#5C432D');
+      px(ctx, sx + shelter.width + 1, gy - 3, 5, 3, '#5C432D');
       break;
     }
 
     case 'bus_stop': {
+      px(ctx, sx + 2, gy - 83, 6, 83, '#090C11');
       px(ctx, sx + 3, gy - 82, 4, 82, '#2A3546');
       px(ctx, sx + 4, gy - 82, 2, 82, '#475569');
+      px(ctx, sx + shelter.width - 8, gy - 83, 6, 83, '#090C11');
       px(ctx, sx + shelter.width - 7, gy - 82, 4, 82, '#2A3546');
       px(ctx, sx + shelter.width - 6, gy - 82, 2, 82, '#475569');
 
       const gapStart = shelter.roofGap ? shelter.roofGap[0] : 63;
       const gapEnd = shelter.roofGap ? shelter.roofGap[1] : 90;
+      // Exposed broken rafters bridging the missing roof gap
+      px(ctx, sx + gapStart - 2, gy - 89, gapEnd - gapStart + 4, 2, '#3D2D21');
+      px(ctx, sx + gapStart + 6, gy - 94, 3, 7, '#4B3728');
+      px(ctx, sx + gapEnd - 9, gy - 94, 3, 7, '#4B3728');
+
+      // Shingled pitched bus-stop roof halves with dark outline
+      px(ctx, sx - 5, gy - 96, gapStart + 6, 16, '#090C11');
       px(ctx, sx - 4, gy - 93, gapStart + 4, 12, '#1E2633');
-      px(ctx, sx - 3, gy - 95, gapStart + 2, 3, '#334155');
+      px(ctx, sx - 3, gy - 95, gapStart + 2, 3, '#475569');
+
+      px(ctx, sx + gapEnd - 1, gy - 96, shelter.width - gapEnd + 6, 16, '#090C11');
       px(ctx, sx + gapEnd, gy - 93, shelter.width - gapEnd + 4, 12, '#1E2633');
-      px(ctx, sx + gapEnd, gy - 95, shelter.width - gapEnd + 3, 3, '#334155');
+      px(ctx, sx + gapEnd, gy - 95, shelter.width - gapEnd + 3, 3, '#475569');
+
       px(ctx, sx + gapStart, gy - 87, gapEnd - gapStart, 3, '#141A24');
       px(ctx, sx + gapStart, gy - 93, 6, 4, '#2D394B');
       px(ctx, sx + gapEnd - 6, gy - 92, 6, 6, '#2D394B');
@@ -842,17 +1155,21 @@ export function drawShelterFront(ctx: CanvasRenderingContext2D, shelter: Shelter
         if (rx - sx >= gapStart - 3 && rx - sx <= gapEnd) continue;
         px(ctx, rx, gy - 90, 2, 9, '#121821');
       }
+      // Dripping water beads from roof eaves
+      px(ctx, sx + 12, gy - 80, 1, 3, '#7DD3FC');
+      px(ctx, sx + shelter.width - 14, gy - 80, 1, 4, '#7DD3FC');
       break;
     }
   }
 }
 
 function drawTrashBag(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  px(ctx, x - 1, y + 6, w + 2, h - 5, '#07090D');
   px(ctx, x + 3, y + 3, w - 6, h - 3, '#0D1219');
   px(ctx, x, y + 7, w, h - 7, '#0D1219');
-  px(ctx, x + Math.floor(w / 2) - 3, y, 6, 4, '#17202B');
-  px(ctx, x + 4, y + 7, Math.max(3, Math.floor(w * 0.3)), 3, '#2B384B');
-  px(ctx, x + 3, y + 12, 3, 6, '#1F2A3A');
+  px(ctx, x + Math.floor(w / 2) - 3, y, 6, 4, '#1B2533');
+  px(ctx, x + 4, y + 7, Math.max(3, Math.floor(w * 0.34)), 3, '#394A63');
+  px(ctx, x + 3, y + 12, 3, 6, '#263447');
 }
 
 export function drawCharacter(
@@ -894,9 +1211,13 @@ export function drawCharacter(
   }
 
   // Cigarette & pulsing orange ember when smoking!
-  if (char.isSmoking && char.pose !== 'sleeping' && (char.kind.startsWith('human') || char.kind === 'sleeper' || char.kind === 'couple')) {
-    const cigY = char.pose === 'resting' ? -33 : char.pose === 'laying' ? -9 : -37;
-    const cigX = char.pose === 'laying' ? -22 : 5;
+  if (
+    char.isSmoking &&
+    char.pose !== 'sleeping' &&
+    (char.kind.startsWith('human') || char.kind === 'sleeper' || char.kind === 'couple')
+  ) {
+    const cigY = char.pose === 'resting' ? -35 : char.pose === 'laying' ? -10 : -40;
+    const cigX = char.pose === 'laying' ? -22 : 6;
     px(ctx, cigX, cigY, 4, 1, '#E2E8F0');
     const puffGlow = Math.sin(char.animTime * 3.5) > 0.3;
     px(ctx, cigX + (char.pose === 'laying' ? -1 : 4), cigY, 2, 1, puffGlow ? '#FB923C' : '#EA580C');
@@ -904,25 +1225,31 @@ export function drawCharacter(
 
   ctx.restore();
 
-  if (char.interactionIcon && (char.interactionTimer ?? 0) > 0) {
-    const bubbleY =
+  if ((char.interactionIcon || char.chatText) && (char.interactionTimer ?? 0) > 0) {
+    const baseY =
       cy -
       (char.kind === 'bird'
         ? 27
         : char.kind.startsWith('human') || char.kind === 'couple' || char.kind === 'sleeper'
-          ? 57
+          ? 58
           : 36);
-    drawInteractionBubble(ctx, cx, bubbleY, char.interactionIcon);
+    if (char.chatText) {
+      const staggerY = char.facing === 1 ? -16 : 0;
+      const offsetX = char.facing === 1 ? -16 : 16;
+      drawChatBubble(ctx, cx + offsetX, baseY + staggerY, char.chatText, char.facing);
+    } else if (char.interactionIcon) {
+      drawInteractionBubble(ctx, cx, baseY, char.interactionIcon);
+    }
   }
 
   if (isSelected) {
     const markerY =
       cy -
       (char.kind.startsWith('human') || char.kind === 'couple' || char.kind === 'sleeper'
-        ? 60
+        ? 64
         : char.kind === 'bird'
           ? 24
-          : 33);
+          : 34);
     px(ctx, cx - 3, markerY - 5, 7, 2, '#FBBF24');
     px(ctx, cx - 2, markerY - 3, 5, 2, '#FBBF24');
     px(ctx, cx, markerY - 1, 2, 1, '#FBBF24');
@@ -947,15 +1274,40 @@ export function drawSmokePuffs(
   }
 }
 
+function drawChatBubble(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  by: number,
+  text: string,
+  facing: number
+) {
+  ctx.font = 'bold 9px monospace';
+  const metrics = ctx.measureText(text);
+  const bw = Math.min(144, Math.max(46, Math.ceil(metrics.width) + 12));
+  const bh = 15;
+  const bx = Math.max(6, Math.min(VIEW_WIDTH - bw - 6, Math.round(cx - bw / 2)));
+  const topY = Math.max(6, by - bh);
+
+  px(ctx, bx - 1, topY - 1, bw + 2, bh + 2, '#070A0F');
+  px(ctx, bx, topY, bw, bh, '#111927');
+  px(ctx, bx + 1, topY + 1, bw - 2, 1, '#334155');
+  const tailX = Math.max(bx + 6, Math.min(bx + bw - 8, Math.round(cx + (facing === 1 ? 6 : -6))));
+  px(ctx, tailX, topY + bh, 3, 3, '#070A0F');
+  px(ctx, tailX + 1, topY + bh, 1, 2, '#111927');
+
+  ctx.fillStyle = '#F8FAFC';
+  ctx.fillText(text, bx + 6, topY + 11, bw - 10);
+}
+
 function drawInteractionBubble(
   ctx: CanvasRenderingContext2D,
   cx: number,
   by: number,
   icon: InteractionIcon
 ) {
-  px(ctx, cx - 7, by - 13, 15, 11, '#0F172A');
+  px(ctx, cx - 7, by - 13, 15, 11, '#090C11');
   px(ctx, cx - 6, by - 12, 13, 9, '#1E293B');
-  px(ctx, cx - 1, by - 2, 3, 3, '#0F172A');
+  px(ctx, cx - 1, by - 2, 3, 3, '#090C11');
 
   if (icon === 'coffee') {
     px(ctx, cx - 3, by - 9, 6, 4, '#FDE68A');
@@ -978,9 +1330,10 @@ function drawInteractionBubble(
 }
 
 function drawSleeperSprite(ctx: CanvasRenderingContext2D, char: Character) {
+  const outline = '#090C11';
   const bagMain = '#2E4034';
-  const bagDark = '#1C2820';
-  const bagRim = '#4C6453';
+  const bagDark = '#1A261E';
+  const bagRim = '#516B59';
   const coat = char.wearingRaincoat ? '#EAB308' : '#3F322A';
   const skin = '#C99676';
   const beard = '#94A3B8';
@@ -988,6 +1341,7 @@ function drawSleeperSprite(ctx: CanvasRenderingContext2D, char: Character) {
 
   if (char.pose === 'laying' || char.pose === 'sleeping') {
     const breath = char.pose === 'sleeping' && Math.sin(char.animTime * 1.5) > 0.2 ? -1 : 0;
+    sp(ctx, -16, -9, 31, 9, outline);
     sp(ctx, -14, -1, 29, 1, '#3B2C1F');
     sp(ctx, -10, -7 + breath, 24, 6, bagMain);
     sp(ctx, -9, -8 + breath, 20, 2, bagRim);
@@ -1003,19 +1357,23 @@ function drawSleeperSprite(ctx: CanvasRenderingContext2D, char: Character) {
   }
 
   if (char.pose === 'resting') {
+    sp(ctx, -6, -25, 12, 24, outline);
     sp(ctx, -5, -16, 10, 14, bagMain);
     sp(ctx, -5, -16, 3, 14, bagDark);
     sp(ctx, -3, -22, 6, 6, skin);
     sp(ctx, -4, -24, 6, 3, beanie);
     sp(ctx, 0, -18, 4, 3, beard);
     sp(ctx, 1, -20, 1, 1, '#111827');
-    if (char.hasUmbrella) drawOpenUmbrella(ctx, 0, -28, 'slate');
+    if (char.hasUmbrella) drawOpenUmbrella(ctx, 0, -29, 'slate');
     return;
   }
 
-  const frame = Math.floor(char.animTime * 5.8) % 4;
-  const bob = frame === 1 || frame === 3 ? -1 : 0;
-  const legA = frame === 0 ? -2 : frame === 2 ? 2 : 0;
+  const panicking = (char.panicTimer ?? 0) > 0;
+  const chatting = (char.chatPauseTimer ?? 0) > 0 && !panicking && !char.runningForShelter;
+  const frame = chatting ? 1 : Math.floor(char.animTime * (panicking ? 14 : 5.8)) % 4;
+  const bob = chatting ? (Math.sin(char.animTime * 4) > 0.6 ? -1 : 0) : frame === 1 || frame === 3 ? -1 : 0;
+  const legA = chatting ? 0 : frame === 0 ? -(panicking ? 4 : 2) : frame === 2 ? (panicking ? 4 : 2) : 0;
+  sp(ctx, -5, -29 + bob, 11, 29, outline);
   sp(ctx, -1 - legA, -8, 3, 7, '#1E293B');
   sp(ctx, -1 + legA, -8, 3, 7, '#334155');
   sp(ctx, -1 + legA, -2, 4, 2, '#0F131A');
@@ -1025,17 +1383,25 @@ function drawSleeperSprite(ctx: CanvasRenderingContext2D, char: Character) {
   sp(ctx, -3, -26 + bob, 6, 6, skin);
   sp(ctx, -4, -28 + bob, 6, 3, beanie);
   sp(ctx, 0, -22 + bob, 3, 2, beard);
-  if (char.hasUmbrella) drawOpenUmbrella(ctx, 1, -30 + bob, 'slate');
+  if (panicking && !char.hasUmbrella) {
+    sp(ctx, 3, -27 + bob, 2, 7, coat);
+    sp(ctx, 3, -29 + bob, 2, 2, skin);
+  }
+  if (char.hasUmbrella) drawOpenUmbrella(ctx, 1, -31 + bob, 'slate');
 }
 
 function drawCoupleSprite(ctx: CanvasRenderingContext2D, char: Character) {
+  const outline = '#090C11';
   const coatA = char.wearingRaincoat ? '#EAB308' : '#283244';
-  const coatB = '#6D2832';
+  const coatALight = char.wearingRaincoat ? '#FDE047' : '#3E4B5E';
+  const coatB = '#7A2E39';
+  const coatBLight = '#9F3D4B';
   const skin = '#D6A382';
   const pants = '#1E293B';
 
   if (char.pose === 'laying' || char.pose === 'sleeping') {
     const breath = char.pose === 'sleeping' && Math.sin(char.animTime * 1.7) > 0.2 ? -1 : 0;
+    sp(ctx, -18, -11, 29, 10, outline);
     sp(ctx, -12, -7 + breath, 22, 6, coatA);
     sp(ctx, -9, -9 + breath, 18, 4, coatB);
     sp(ctx, -16, -7, 5, 5, skin);
@@ -1047,6 +1413,7 @@ function drawCoupleSprite(ctx: CanvasRenderingContext2D, char: Character) {
   }
 
   if (char.pose === 'resting') {
+    sp(ctx, -8, -26, 16, 26, outline);
     sp(ctx, -6, -24, 5, 5, skin);
     sp(ctx, -7, -25, 5, 2, '#1F1612');
     sp(ctx, -7, -19, 7, 10, coatA);
@@ -1055,52 +1422,73 @@ function drawCoupleSprite(ctx: CanvasRenderingContext2D, char: Character) {
     sp(ctx, 0, -18, 7, 9, coatB);
     sp(ctx, -4, -9, 11, 4, pants);
     sp(ctx, 3, -7, 3, 6, pants);
-    if (char.hasUmbrella) drawWideSharedUmbrella(ctx, -1, -29);
+    if (char.hasUmbrella) drawWideSharedUmbrella(ctx, -1, -30);
     return;
   }
 
-  const frame = Math.floor(char.animTime * 6.0) % 4;
-  const bob = frame === 1 || frame === 3 ? -1 : 0;
-  const legA = frame === 0 ? -2 : frame === 2 ? 2 : 0;
+  const panicking = (char.panicTimer ?? 0) > 0;
+  const chatting = (char.chatPauseTimer ?? 0) > 0 && !panicking && !char.runningForShelter;
+  const frame = chatting ? 1 : Math.floor(char.animTime * (panicking ? 14.5 : 6.0)) % 4;
+  const bob = chatting ? 0 : frame === 1 || frame === 3 ? -1 : 0;
+  const legA = chatting ? 0 : frame === 0 ? -(panicking ? 4 : 2) : frame === 2 ? (panicking ? 4 : 2) : 0;
+
+  // Crisp dark silhouettes
+  sp(ctx, -9, -27 + bob, 9, 27, outline);
+  sp(ctx, -2, -29 + bob, 9, 29, outline);
 
   sp(ctx, -5 - legA, -8, 3, 7, '#131B28');
   sp(ctx, -5 + legA, -8, 3, 7, pants);
   sp(ctx, -8, -19 + bob, 7, 11, coatB);
+  sp(ctx, -4, -19 + bob, 2, 10, coatBLight);
   sp(ctx, -7, -25 + bob, 5, 5, skin);
   sp(ctx, -8, -26 + bob, 6, 3, '#3B2318');
 
   sp(ctx, 1 - legA, -9, 3, 8, '#131B28');
   sp(ctx, 1 + legA, -9, 3, 8, pants);
   sp(ctx, -1, -21 + bob, 7, 12, coatA);
+  sp(ctx, 3, -21 + bob, 2, 11, coatALight);
   sp(ctx, 0, -27 + bob, 5, 5, skin);
   sp(ctx, -1, -28 + bob, 6, 3, '#1F1612');
 
-  if (char.hasUmbrella) drawWideSharedUmbrella(ctx, -1, -30 + bob);
+  if (panicking && !char.hasUmbrella) {
+    sp(ctx, 6, -26 + bob, 2, 6, coatALight);
+    sp(ctx, 6, -28 + bob, 2, 2, skin);
+  }
+
+  if (char.hasUmbrella) drawWideSharedUmbrella(ctx, -1, -31 + bob);
 }
 
 function drawWideSharedUmbrella(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
   sp(ctx, ox + 2, oy + 4, 1, 13, '#64748B');
   sp(ctx, ox + 1, oy + 16, 2, 2, '#92400E');
   sp(ctx, ox + 2, oy - 3, 1, 2, '#94A3B8');
+  sp(ctx, ox - 8, oy - 3, 21, 3, '#090C11');
+  sp(ctx, ox - 15, oy, 35, 5, '#090C11');
   sp(ctx, ox - 7, oy - 2, 19, 2, '#B45309');
-  sp(ctx, ox - 12, oy, 29, 2, '#D97706');
-  sp(ctx, ox - 15, oy + 2, 35, 2, '#92400E');
+  sp(ctx, ox - 12, oy, 29, 2, '#F59E0B');
+  sp(ctx, ox - 15, oy + 2, 35, 2, '#B45309');
   sp(ctx, ox - 16, oy + 4, 37, 1, '#451A03');
 }
 
 function drawHumanSprite(ctx: CanvasRenderingContext2D, char: Character) {
+  const outline = '#090C11';
   const yellowCoat = char.wearingRaincoat;
-  const coatMain = yellowCoat ? '#EAB308' : '#2A3342';
-  const coatDark = yellowCoat ? '#A16207' : '#181E28';
-  const coatLight = yellowCoat ? '#FDE047' : '#3E4B5E';
-  const pants = '#1E293B';
+  const coatMain = yellowCoat ? '#EAB308' : '#2D3748';
+  const coatDark = yellowCoat ? '#A16207' : '#1A202C';
+  const coatLight = yellowCoat ? '#FEF08A' : '#4A5568';
+  const shirt = yellowCoat ? '#B45309' : '#94A3B8';
+  const pants = '#243447';
+  const pantsDark = '#151F2B';
   const skin = '#D6A382';
-  const hair = '#291D18';
+  const skinShadow = '#B27D5E';
+  const hair = '#2E1F18';
+  const hairHighlight = '#4E372B';
   const boot = '#0F131A';
 
   if (char.pose === 'laying' || char.pose === 'sleeping') {
     const breath = char.pose === 'sleeping' && Math.sin(char.animTime * 1.8) > 0.2 ? -1 : 0;
     if (char.pose === 'laying') {
+      sp(ctx, -21, -10, 37, 10, outline);
       sp(ctx, -14, -6, 26, 5, coatMain);
       sp(ctx, -14, -3, 26, 2, coatDark);
       sp(ctx, 11, -6, 4, 5, boot);
@@ -1109,6 +1497,7 @@ function drawHumanSprite(ctx: CanvasRenderingContext2D, char: Character) {
       sp(ctx, -15, -6, 1, 1, '#111827');
       if (char.hasUmbrella) sp(ctx, -12, -1, 20, 1, '#475569');
     } else {
+      sp(ctx, -18, -8 + breath, 32, 8, outline);
       sp(ctx, -11, -7 + breath, 18, 6, coatMain);
       sp(ctx, -10, -4, 17, 3, coatDark);
       sp(ctx, 5, -5, 6, 4, pants);
@@ -1125,45 +1514,91 @@ function drawHumanSprite(ctx: CanvasRenderingContext2D, char: Character) {
   }
 
   if (char.pose === 'resting') {
+    sp(ctx, -5, -26, 11, 26, outline);
     sp(ctx, -3, -24, 6, 6, skin);
+    sp(ctx, -3, -20, 2, 2, skinShadow);
     sp(ctx, -4, -25, 6, 3, hair);
+    sp(ctx, -3, -25, 3, 1, hairHighlight);
     sp(ctx, 1, -22, 1, 1, '#111827');
     sp(ctx, -4, -18, 8, 10, coatMain);
     sp(ctx, -4, -18, 2, 10, coatDark);
     sp(ctx, 2, -18, 2, 9, coatLight);
+    sp(ctx, 1, -18, 2, 3, shirt);
     if (yellowCoat) sp(ctx, -5, -19, 3, 4, coatDark);
     sp(ctx, -2, -9, 8, 4, pants);
-    sp(ctx, 4, -7, 3, 6, pants);
+    sp(ctx, 4, -7, 3, 6, pantsDark);
     sp(ctx, 4, -2, 4, 2, boot);
-    if (char.hasUmbrella) drawOpenUmbrella(ctx, 0, -28, char.wearingRaincoat ? 'amber' : 'slate');
+    if (char.hasUmbrella) drawOpenUmbrella(ctx, 0, -29, char.wearingRaincoat ? 'amber' : 'slate');
     return;
   }
 
-  const lean = char.strugglingInWind ? 2 : 0;
-  const frame = Math.floor(char.animTime * (char.strugglingInWind ? 9 : 6.5)) % 4;
-  const bob = frame === 1 || frame === 3 ? -1 : 0;
-  const legA = frame === 0 ? -3 : frame === 2 ? 3 : 0;
+  const panicking = (char.panicTimer ?? 0) > 0;
+  const chatting = (char.chatPauseTimer ?? 0) > 0 && !char.runningForShelter && !panicking;
+  const running = Boolean(char.runningForShelter) || panicking;
+  const lean = chatting ? 0 : running ? 3 : char.strugglingInWind ? 2 : 0;
+  const frameRate = panicking ? 16 : running ? 13 : char.strugglingInWind ? 9 : 6.5;
+  const frame = chatting ? 1 : Math.floor(char.animTime * frameRate) % 4;
+  const bob = chatting
+    ? Math.sin(char.animTime * 4.5) > 0.7
+      ? -1
+      : 0
+    : frame === 1 || frame === 3
+      ? -1
+      : 0;
+  const stride = panicking ? 5 : running ? 4 : 3;
+  const legA = chatting ? 0 : frame === 0 ? -stride : frame === 2 ? stride : 0;
   const legB = -legA;
 
-  sp(ctx, -1 + legB, -9, 3, 8, '#131B28');
+  // Crisp outer pixel silhouette
+  sp(ctx, -5 + Math.floor(lean / 2), -29 + bob, 10, 21, outline);
+  sp(ctx, -2 + Math.min(legA, legB), -10, 6 + Math.abs(legA), 10, outline);
+
+  // Articulated legs + dark boots
+  sp(ctx, -1 + legB, -9, 3, 8, pantsDark);
   sp(ctx, -1 + legB, -2, 4, 2, boot);
   sp(ctx, -1 + legA, -9, 3, 8, pants);
   sp(ctx, -1 + legA, -2, 4, 2, boot);
 
+  // Coat torso with dark outline, lapel, fold shading, & collar
   sp(ctx, -4 + Math.floor(lean / 2), -21 + bob, 8, 13, coatMain);
   sp(ctx, -4 + Math.floor(lean / 2), -21 + bob, 2, 13, coatDark);
   sp(ctx, 2 + Math.floor(lean / 2), -21 + bob, 2, 12, coatLight);
+  sp(ctx, 1 + Math.floor(lean / 2), -21 + bob, 2, 4, shirt);
   if (yellowCoat) sp(ctx, -5 + Math.floor(lean / 2), -22 + bob, 3, 4, coatDark);
 
+  // Detailed head: hair highlight, jawline shadow, eye
   sp(ctx, -3 + lean, -27 + bob, 6, 6, skin);
+  sp(ctx, -3 + lean, -23 + bob, 2, 2, skinShadow);
   sp(ctx, -4 + lean, -28 + bob, 6, 3, hair);
+  sp(ctx, -3 + lean, -28 + bob, 3, 1, hairHighlight);
   sp(ctx, 1 + lean, -25 + bob, 1, 1, '#111827');
 
-  const armSwing = frame === 0 ? 2 : frame === 2 ? -2 : 0;
-  sp(ctx, -1 + (char.hasUmbrella ? 2 : armSwing) + Math.floor(lean / 2), -19 + bob, 2, 7, coatLight);
+  // Expressive arm & hand (frantic raised arms in panic, shielding face while running, or gesturing while chatting!)
+  if (panicking && !char.hasUmbrella) {
+    const flail = frame % 2 === 0 ? -1 : 1;
+    sp(ctx, 4 + Math.floor(lean / 2), -27 + bob + flail, 2, 7, coatLight);
+    sp(ctx, 4 + Math.floor(lean / 2), -29 + bob + flail, 2, 2, skin);
+    sp(ctx, -6 + Math.floor(lean / 2), -25 + bob - flail, 2, 6, coatDark);
+    sp(ctx, -6 + Math.floor(lean / 2), -27 + bob - flail, 2, 2, skin);
+  } else {
+    const armSwing = running
+      ? 3
+      : chatting
+        ? Math.sin(char.animTime * 6) > 0
+          ? 3
+          : 1
+        : frame === 0
+          ? 2
+          : frame === 2
+            ? -2
+            : 0;
+    const armX = -1 + (char.hasUmbrella ? 2 : armSwing) + Math.floor(lean / 2);
+    sp(ctx, armX, running ? -23 + bob : -19 + bob, 2, 7, coatLight);
+    sp(ctx, armX, running ? -17 + bob : -12 + bob, 2, 2, skin);
+  }
 
   if (char.hasUmbrella) {
-    drawOpenUmbrella(ctx, 1 + lean, -30 + bob, char.wearingRaincoat ? 'amber' : 'slate');
+    drawOpenUmbrella(ctx, 1 + lean, -31 + bob, char.wearingRaincoat ? 'amber' : 'slate');
   }
 }
 
@@ -1177,11 +1612,13 @@ function drawOpenUmbrella(
   sp(ctx, ox, oy + 15, 2, 2, '#92400E');
   sp(ctx, ox + 1, oy - 3, 1, 2, '#94A3B8');
 
-  const cTop = palette === 'amber' ? '#D97706' : '#334155';
-  const cMid = palette === 'amber' ? '#F59E0B' : '#475569';
+  const cTop = palette === 'amber' ? '#F59E0B' : '#334155';
+  const cMid = palette === 'amber' ? '#FDE047' : '#64748B';
   const cBot = palette === 'amber' ? '#B45309' : '#1E293B';
-  const cRim = palette === 'amber' ? '#451A03' : '#0F172A';
+  const cRim = '#090C11';
 
+  sp(ctx, ox - 6, oy - 3, 15, 3, cRim);
+  sp(ctx, ox - 12, oy, 27, 5, cRim);
   sp(ctx, ox - 5, oy - 2, 13, 2, cTop);
   sp(ctx, ox - 9, oy, 21, 2, cMid);
   sp(ctx, ox - 11, oy + 2, 25, 2, cBot);
@@ -1189,13 +1626,15 @@ function drawOpenUmbrella(
 }
 
 function drawDogSprite(ctx: CanvasRenderingContext2D, char: Character) {
-  const fur = '#9C7248';
+  const outline = '#090C11';
+  const fur = '#A87C4F';
   const furDark = '#6B4C2E';
-  const furLight = '#BD8E5E';
+  const furLight = '#C89B6C';
   const ear = '#4A331D';
 
   if (char.pose === 'sleeping' || char.pose === 'laying') {
     const breath = char.pose === 'sleeping' && Math.sin(char.animTime * 1.9) > 0.2 ? -1 : 0;
+    sp(ctx, -9, -8 + breath, 21, 8, outline);
     sp(ctx, -8, -6 + breath, 14, 6, char.wearingRaincoat ? '#EAB308' : fur);
     sp(ctx, -6, -7 + breath, 10, 2, char.wearingRaincoat ? '#FDE047' : furLight);
     sp(ctx, -8, -2, 14, 2, furDark);
@@ -1210,6 +1649,7 @@ function drawDogSprite(ctx: CanvasRenderingContext2D, char: Character) {
 
   if (char.pose === 'resting') {
     const tailWag = Math.sin(char.animTime * 5) > 0 ? -1 : 0;
+    sp(ctx, -7, -15, 16, 15, outline);
     sp(ctx, -6, -7, 7, 7, char.wearingRaincoat ? '#EAB308' : fur);
     sp(ctx, -3, -10, 7, 7, char.wearingRaincoat ? '#EAB308' : fur);
     sp(ctx, 0, -14, 6, 5, furLight);
@@ -1229,6 +1669,7 @@ function drawDogSprite(ctx: CanvasRenderingContext2D, char: Character) {
   const stepB = -stepA;
   const bob = frame % 2 === 1 ? -1 : 0;
 
+  sp(ctx, -9, -15 + bob, 22, 12, outline);
   sp(ctx, -11, -10 + bob, 4, 2, furDark);
   sp(ctx, -8, -10 + bob, 14, 6, char.wearingRaincoat ? '#EAB308' : fur);
   sp(ctx, -7, -11 + bob, 11, 2, char.wearingRaincoat ? '#FDE047' : furLight);
@@ -1245,12 +1686,14 @@ function drawDogSprite(ctx: CanvasRenderingContext2D, char: Character) {
 }
 
 function drawCatSprite(ctx: CanvasRenderingContext2D, char: Character) {
+  const outline = '#090C11';
   const grey = '#64748B';
   const dark = '#334155';
   const light = '#94A3B8';
 
   if (char.pose === 'sleeping' || char.pose === 'laying') {
     const breath = char.pose === 'sleeping' && Math.sin(char.animTime * 2.1) > 0.2 ? -1 : 0;
+    sp(ctx, -8, -9 + breath, 16, 9, outline);
     sp(ctx, -6, -5 + breath, 11, 5, char.wearingRaincoat ? '#EAB308' : grey);
     sp(ctx, -4, -6 + breath, 7, 2, char.wearingRaincoat ? '#FDE047' : light);
     sp(ctx, -7, -2, 8, 2, dark);
@@ -1264,6 +1707,7 @@ function drawCatSprite(ctx: CanvasRenderingContext2D, char: Character) {
 
   if (char.pose === 'resting') {
     const tailTip = Math.sin(char.animTime * 2.4) > 0.4 ? 1 : 0;
+    sp(ctx, -5, -16, 10, 16, outline);
     sp(ctx, -4, -6, 6, 6, char.wearingRaincoat ? '#EAB308' : grey);
     sp(ctx, -2, -9, 5, 6, char.wearingRaincoat ? '#EAB308' : grey);
     sp(ctx, -1, -13, 5, 4, light);
@@ -1279,6 +1723,7 @@ function drawCatSprite(ctx: CanvasRenderingContext2D, char: Character) {
   const frame = Math.floor(char.animTime * 7.5) % 4;
   const sA = frame === 0 ? -2 : frame === 2 ? 2 : 0;
   const sB = -sA;
+  sp(ctx, -7, -14, 16, 11, outline);
   sp(ctx, -8, -10, 2, 5, dark);
   sp(ctx, -9, -12, 2, 2, grey);
   sp(ctx, -6, -8, 10, 4, char.wearingRaincoat ? '#EAB308' : grey);
@@ -1296,18 +1741,21 @@ function drawCatSprite(ctx: CanvasRenderingContext2D, char: Character) {
 
 function drawMiniPetUmbrella(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
   sp(ctx, ox, oy + 2, 1, 9, '#64748B');
+  sp(ctx, ox - 5, oy - 1, 11, 4, '#090C11');
   sp(ctx, ox - 4, oy, 9, 2, '#F59E0B');
   sp(ctx, ox - 6, oy + 2, 13, 1, '#B45309');
 }
 
 function drawBirdSprite(ctx: CanvasRenderingContext2D, char: Character) {
+  const outline = '#090C11';
   const feather = char.wearingRaincoat ? '#D97706' : '#786250';
-  const chest = char.wearingRaincoat ? '#FDE047' : '#A89684';
+  const chest = char.wearingRaincoat ? '#FDE047' : '#C4B5A3';
   const wing = '#4D3D30';
-  const beak = '#D97706';
+  const beak = '#F59E0B';
 
   if (char.pose === 'sleeping') {
     const breath = Math.sin(char.animTime * 2.5) > 0.3 ? -1 : 0;
+    sp(ctx, -5, -6 + breath, 9, 6, outline);
     sp(ctx, -4, -4 + breath, 7, 4, feather);
     sp(ctx, -2, -5 + breath, 4, 2, wing);
     sp(ctx, 1, -3, 2, 1, chest);
@@ -1315,6 +1763,7 @@ function drawBirdSprite(ctx: CanvasRenderingContext2D, char: Character) {
   }
 
   if (char.pose === 'laying') {
+    sp(ctx, -5, -7, 10, 7, outline);
     sp(ctx, -4, -4, 7, 4, feather);
     sp(ctx, -1, -6, 4, 3, feather);
     sp(ctx, 3, -5, 2, 1, beak);
@@ -1323,6 +1772,7 @@ function drawBirdSprite(ctx: CanvasRenderingContext2D, char: Character) {
   }
 
   if (char.pose === 'resting') {
+    sp(ctx, -6, -10, 12, 9, outline);
     sp(ctx, -5, -4, 3, 2, wing);
     sp(ctx, -3, -6, 5, 4, feather);
     sp(ctx, -1, -5, 3, 3, chest);
@@ -1336,8 +1786,10 @@ function drawBirdSprite(ctx: CanvasRenderingContext2D, char: Character) {
   }
 
   const hop = Math.abs(Math.sin(char.animTime * 10)) > 0.55 ? -2 : 0;
+  sp(ctx, -6, -10 + hop, 12, 9, outline);
   sp(ctx, -5, -4 + hop, 3, 2, wing);
   sp(ctx, -3, -6 + hop, 5, 4, feather);
+  sp(ctx, -1, -5 + hop, 3, 2, chest);
   sp(ctx, 0, -9 + hop, 4, 4, feather);
   sp(ctx, 4, -8 + hop, 2, 1, beak);
   sp(ctx, 2, -8 + hop, 1, 1, '#090C11');
@@ -1368,6 +1820,80 @@ export function drawBlownUmbrellas(
   }
 }
 
+export function drawFlyingDebris(
+  ctx: CanvasRenderingContext2D,
+  debris: FlyingDebris[],
+  camX: number
+) {
+  for (const d of debris) {
+    const sx = Math.round(d.x - camX);
+    const sy = Math.round(d.y);
+    if (sx < -45 || sx > VIEW_WIDTH + 45) continue;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(d.angle);
+
+    if (d.kind === 'tin_can') {
+      px(ctx, -5, -4, 10, 8, '#090C11');
+      px(ctx, -4, -3, 8, 6, d.color);
+      px(ctx, -2, -3, 4, 2, '#E2E8F0');
+    } else if (d.kind === 'trash_lid') {
+      px(ctx, -11, -3, 22, 6, '#090C11');
+      px(ctx, -10, -2, 20, 4, '#64748B');
+      px(ctx, -7, -2, 14, 1, '#CBD5E1');
+      px(ctx, -3, -4, 6, 2, '#94A3B8');
+    } else if (d.kind === 'trash_bin') {
+      px(ctx, -14, -12, 28, 24, '#090C11');
+      px(ctx, -13, -11, 26, 22, '#334155');
+      px(ctx, -11, -9, 22, 6, '#64748B');
+      px(ctx, -11, -1, 22, 2, '#1E293B');
+      px(ctx, -11, 4, 22, 2, '#1E293B');
+    } else if (d.kind === 'newspaper') {
+      px(ctx, -7, -5, 14, 10, '#090C11');
+      px(ctx, -6, -4, 12, 8, '#CBD5E1');
+      px(ctx, -4, -2, 8, 1, '#475569');
+      px(ctx, -4, 1, 6, 1, '#475569');
+    } else {
+      // swirling dark plastic bag
+      px(ctx, -6, -5, 12, 9, '#090C11');
+      px(ctx, -5, -4, 10, 7, '#1E293B');
+      px(ctx, -4, -6, 3, 2, '#334155');
+      px(ctx, 2, -6, 3, 2, '#334155');
+    }
+
+    ctx.restore();
+  }
+}
+
+export function drawLightningImpacts(
+  ctx: CanvasRenderingContext2D,
+  impacts: LightningImpact[],
+  camX: number
+) {
+  for (const imp of impacts) {
+    const sx = Math.round(imp.x - camX);
+    const sy = Math.round(imp.y);
+    if (sx < -60 || sx > VIEW_WIDTH + 60) continue;
+    const t = Math.max(0, imp.life / imp.maxLife);
+
+    if (t > 0.45) {
+      const haloAlpha = ((t - 0.45) / 0.55) * 0.72;
+      ctx.fillStyle = `rgba(125, 211, 252, ${haloAlpha.toFixed(2)})`;
+      ctx.fillRect(sx - 12, sy - 12, 24, 24);
+      ctx.fillStyle = `rgba(255, 255, 255, ${haloAlpha.toFixed(2)})`;
+      ctx.fillRect(sx - 5, sy - 5, 10, 10);
+    }
+
+    for (const sp of imp.sparks) {
+      const spx = Math.round(sp.x - camX);
+      const spy = Math.round(sp.y);
+      ctx.fillStyle = sp.color;
+      ctx.fillRect(spx, spy, 2, 2);
+    }
+  }
+}
+
 export function drawFloatingLeaves(
   ctx: CanvasRenderingContext2D,
   leaves: FloatingLeaf[],
@@ -1393,21 +1919,27 @@ export function drawRainAndSplashes(
   const mistAlpha = WEATHER_PRESETS[weather].mistOpacity;
   if (mistAlpha > 0.03) {
     ctx.fillStyle = `rgba(148, 163, 184, ${mistAlpha.toFixed(2)})`;
-    ctx.fillRect(0, GROUND_Y - 28, VIEW_WIDTH, 52);
+    ctx.fillRect(0, GROUND_Y - 36, VIEW_WIDTH, 68);
+    if (weather === 'thunderstorm' || weather === 'deluge') {
+      ctx.fillStyle = `rgba(186, 214, 248, ${(mistAlpha * 0.35).toFixed(2)})`;
+      ctx.fillRect(0, GROUND_Y + 2, VIEW_WIDTH, 32);
+    }
   }
 
   for (const d of raindrops) {
     const sx = Math.round(d.x - camX);
-    if (sx < -25 || sx > VIEW_WIDTH + 25) continue;
+    if (sx < -32 || sx > VIEW_WIDTH + 32) continue;
     const sy = Math.round(d.y);
-    const dx = Math.round((windX * d.length) / 280);
+    const dx = Math.round((windX * d.length) / 260);
 
-    const flashBoost = flashAlpha * 0.3;
+    const flashBoost = flashAlpha * 0.34;
     ctx.strokeStyle =
       d.layer === 'fg'
-        ? `rgba(186, 214, 248, ${Math.min(0.95, d.alpha + flashBoost).toFixed(2)})`
-        : `rgba(122, 152, 194, ${Math.min(0.75, d.alpha * 0.55 + flashBoost * 0.5).toFixed(2)})`;
-    ctx.lineWidth = 1;
+        ? `rgba(196, 224, 255, ${Math.min(0.98, d.alpha + flashBoost).toFixed(2)})`
+        : d.layer === 'mid'
+          ? `rgba(148, 184, 226, ${Math.min(0.82, d.alpha * 0.72 + flashBoost * 0.6).toFixed(2)})`
+          : `rgba(110, 142, 184, ${Math.min(0.68, d.alpha * 0.5 + flashBoost * 0.4).toFixed(2)})`;
+    ctx.lineWidth = d.layer === 'fg' && (weather === 'deluge' || weather === 'thunderstorm') ? 1.5 : 1;
     ctx.beginPath();
     ctx.moveTo(sx + 0.5, sy + 0.5);
     ctx.lineTo(sx + dx + 0.5, sy + d.length + 0.5);
@@ -1419,6 +1951,6 @@ export function drawRainAndSplashes(
     const sy = Math.round(s.y);
     if (sx < -6 || sx > VIEW_WIDTH + 6) continue;
     ctx.fillStyle = s.color;
-    ctx.fillRect(sx, sy, 1, 1);
+    ctx.fillRect(sx, sy, weather === 'deluge' ? 2 : 1, 1);
   }
 }

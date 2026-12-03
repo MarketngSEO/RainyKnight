@@ -13,10 +13,20 @@ export class RainAudioEngine {
   private dripInterval: number | null = null;
   private active = false;
   private indoor = false;
+  private currentMode: WeatherMode = 'steady';
+  private currentDensity = 1.0;
 
-  public start(mode: WeatherMode, windX: number, volume = 0.85, indoor = false) {
+  public start(
+    mode: WeatherMode,
+    windX: number,
+    volume = 0.85,
+    indoor = false,
+    rainDensityScale = 1.0
+  ) {
     if (this.active) return;
     this.indoor = indoor;
+    this.currentMode = mode;
+    this.currentDensity = rainDensityScale;
 
     const AudioCtx =
       window.AudioContext ||
@@ -60,11 +70,14 @@ export class RainAudioEngine {
 
     const bodyFilter = this.ctx.createBiquadFilter();
     bodyFilter.type = 'lowpass';
-    bodyFilter.frequency.value = this.getBodyCutoff(mode);
+    bodyFilter.frequency.value = this.getBodyCutoff(mode, rainDensityScale);
 
     const bodyGain = this.ctx.createGain();
     bodyGain.gain.value = 0.001;
-    bodyGain.gain.exponentialRampToValueAtTime(this.getBodyVol(mode), this.ctx.currentTime + 0.35);
+    bodyGain.gain.exponentialRampToValueAtTime(
+      this.getBodyVol(mode, rainDensityScale),
+      this.ctx.currentTime + 0.35
+    );
 
     bodySrc.connect(bodyFilter);
     bodyFilter.connect(bodyGain);
@@ -78,13 +91,13 @@ export class RainAudioEngine {
 
     const patterFilter = this.ctx.createBiquadFilter();
     patterFilter.type = 'bandpass';
-    patterFilter.frequency.value = this.getPatterFreq(mode);
+    patterFilter.frequency.value = this.getPatterFreq(mode, rainDensityScale);
     patterFilter.Q.value = 0.7;
 
     const patterGain = this.ctx.createGain();
     patterGain.gain.value = 0.001;
     patterGain.gain.exponentialRampToValueAtTime(
-      this.getPatterVol(mode),
+      this.getPatterVol(mode, rainDensityScale),
       this.ctx.currentTime + 0.35
     );
 
@@ -121,36 +134,62 @@ export class RainAudioEngine {
 
     this.dripInterval = window.setInterval(() => {
       if (!this.active) return;
-      const chance = mode === 'drizzle' ? 0.35 : mode === 'steady' ? 0.55 : 0.75;
+      const m = this.currentMode;
+      const baseChance = m === 'drizzle' ? 0.32 : m === 'steady' ? 0.55 : m === 'deluge' ? 0.94 : 0.78;
+      const chance = Math.min(0.98, baseChance * (0.65 + this.currentDensity * 0.38));
       if (Math.random() < chance) {
         if (this.indoor) {
           this.playGlassTap();
         } else {
-          this.playSoftDrip(Math.random() < 0.25);
+          this.playSoftDrip(Math.random() < 0.28);
         }
       }
-    }, 340);
+    }, 260);
   }
 
-  public updateAtmosphere(mode: WeatherMode, windX: number, volume = 0.85, indoor = false) {
+  public updateAtmosphere(
+    mode: WeatherMode,
+    windX: number,
+    volume = 0.85,
+    indoor = false,
+    rainDensityScale = 1.0
+  ) {
     this.indoor = indoor;
+    this.currentMode = mode;
+    this.currentDensity = rainDensityScale;
     if (!this.active || !this.ctx) return;
     const now = this.ctx.currentTime;
 
     if (this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(volume, now, 0.15);
+      this.masterGain.gain.setTargetAtTime(volume, now, 0.12);
     }
     if (this.rainBodyFilter && this.rainBodyGain) {
-      this.rainBodyFilter.frequency.setTargetAtTime(this.getBodyCutoff(mode), now, 0.3);
-      this.rainBodyGain.gain.setTargetAtTime(this.getBodyVol(mode), now, 0.3);
+      this.rainBodyFilter.frequency.setTargetAtTime(
+        this.getBodyCutoff(mode, rainDensityScale),
+        now,
+        0.2
+      );
+      this.rainBodyGain.gain.setTargetAtTime(
+        this.getBodyVol(mode, rainDensityScale),
+        now,
+        0.2
+      );
     }
     if (this.patterFilter && this.patterGain) {
-      this.patterFilter.frequency.setTargetAtTime(this.getPatterFreq(mode), now, 0.3);
-      this.patterGain.gain.setTargetAtTime(this.getPatterVol(mode), now, 0.3);
+      this.patterFilter.frequency.setTargetAtTime(
+        this.getPatterFreq(mode, rainDensityScale),
+        now,
+        0.2
+      );
+      this.patterGain.gain.setTargetAtTime(
+        this.getPatterVol(mode, rainDensityScale),
+        now,
+        0.2
+      );
     }
     if (this.windFilter && this.windGain) {
-      this.windFilter.frequency.setTargetAtTime(this.getWindFreq(windX), now, 0.25);
-      this.windGain.gain.setTargetAtTime(this.getWindVol(mode, windX), now, 0.25);
+      this.windFilter.frequency.setTargetAtTime(this.getWindFreq(windX), now, 0.2);
+      this.windGain.gain.setTargetAtTime(this.getWindVol(mode, windX), now, 0.2);
     }
   }
 
@@ -168,8 +207,9 @@ export class RainAudioEngine {
       now + 0.045
     );
 
+    const volBoost = Math.min(1.8, 0.7 + this.currentDensity * 0.45);
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(metallicTin ? 0.011 : 0.017, now + 0.008);
+    env.gain.linearRampToValueAtTime((metallicTin ? 0.012 : 0.018) * volBoost, now + 0.008);
     env.gain.exponentialRampToValueAtTime(0.0001, now + (metallicTin ? 0.12 : 0.085));
 
     osc.connect(env);
@@ -189,8 +229,9 @@ export class RainAudioEngine {
     osc.frequency.setValueAtTime(freq, now);
     osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.025);
 
+    const volBoost = Math.min(1.8, 0.7 + this.currentDensity * 0.45);
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(0.009, now + 0.004);
+    env.gain.linearRampToValueAtTime(0.009 * volBoost, now + 0.004);
     env.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
 
     osc.connect(env);
@@ -204,16 +245,17 @@ export class RainAudioEngine {
     const now = this.ctx.currentTime;
     const muffle = this.indoor ? 0.45 : 1.0;
 
+    // Pure realistic thunder crack & deep rolling rumble (no strike-button zap)
     const crackSrc = this.ctx.createBufferSource();
     crackSrc.buffer = this.noiseBuffer;
     const crackFilter = this.ctx.createBiquadFilter();
     crackFilter.type = 'bandpass';
-    crackFilter.frequency.setValueAtTime(this.indoor ? 550 : 1400, now);
+    crackFilter.frequency.setValueAtTime(this.indoor ? 550 : 1450, now);
     crackFilter.frequency.exponentialRampToValueAtTime(160, now + 0.38);
 
     const crackGain = this.ctx.createGain();
     crackGain.gain.setValueAtTime(0.001, now);
-    crackGain.gain.linearRampToValueAtTime(0.32 * distanceFactor * muffle, now + 0.02);
+    crackGain.gain.linearRampToValueAtTime(0.36 * distanceFactor * muffle, now + 0.02);
     crackGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
 
     crackSrc.connect(crackFilter);
@@ -228,21 +270,21 @@ export class RainAudioEngine {
 
     const rumbleFilter = this.ctx.createBiquadFilter();
     rumbleFilter.type = 'lowpass';
-    rumbleFilter.frequency.setValueAtTime(this.indoor ? 120 : 180, now);
-    rumbleFilter.frequency.exponentialRampToValueAtTime(60, now + 3.4);
+    rumbleFilter.frequency.setValueAtTime(this.indoor ? 120 : 190, now);
+    rumbleFilter.frequency.exponentialRampToValueAtTime(58, now + 3.5);
 
     const rumbleGain = this.ctx.createGain();
     rumbleGain.gain.setValueAtTime(0.001, now);
-    rumbleGain.gain.linearRampToValueAtTime(0.65 * distanceFactor * (this.indoor ? 0.65 : 1), now + 0.16);
-    rumbleGain.gain.linearRampToValueAtTime(0.28 * distanceFactor * (this.indoor ? 0.65 : 1), now + 0.9);
-    rumbleGain.gain.linearRampToValueAtTime(0.42 * distanceFactor * (this.indoor ? 0.65 : 1), now + 1.35);
-    rumbleGain.gain.exponentialRampToValueAtTime(0.0008, now + 3.8);
+    rumbleGain.gain.linearRampToValueAtTime(0.7 * distanceFactor * (this.indoor ? 0.65 : 1), now + 0.16);
+    rumbleGain.gain.linearRampToValueAtTime(0.32 * distanceFactor * (this.indoor ? 0.65 : 1), now + 0.9);
+    rumbleGain.gain.linearRampToValueAtTime(0.48 * distanceFactor * (this.indoor ? 0.65 : 1), now + 1.35);
+    rumbleGain.gain.exponentialRampToValueAtTime(0.0008, now + 3.9);
 
     rumbleSrc.connect(rumbleFilter);
     rumbleFilter.connect(rumbleGain);
     rumbleGain.connect(this.masterGain);
     rumbleSrc.start(now);
-    rumbleSrc.stop(now + 3.9);
+    rumbleSrc.stop(now + 4.0);
   }
 
   public stop() {
@@ -265,44 +307,52 @@ export class RainAudioEngine {
     }
   }
 
-  private getBodyVol(mode: WeatherMode): number {
-    const scale = this.indoor ? 0.55 : 1;
-    if (mode === 'drizzle') return 0.12 * scale;
-    if (mode === 'steady') return 0.24 * scale;
-    if (mode === 'heavy') return 0.36 * scale;
-    return 0.44 * scale;
+  private getBodyVol(mode: WeatherMode, densityScale: number): number {
+    const scale = (this.indoor ? 0.55 : 1) * Math.pow(Math.max(0.4, densityScale), 0.85);
+    if (mode === 'drizzle') return Math.min(0.85, 0.11 * scale);
+    if (mode === 'steady') return Math.min(0.85, 0.24 * scale);
+    if (mode === 'heavy') return Math.min(0.88, 0.42 * scale);
+    if (mode === 'thunderstorm') return Math.min(0.92, 0.52 * scale);
+    return Math.min(0.96, 0.64 * scale);
   }
 
-  private getBodyCutoff(mode: WeatherMode): number {
-    if (this.indoor) return 580; // Cozy muffled sound behind glass wall!
-    if (mode === 'drizzle') return 950;
-    if (mode === 'steady') return 1550;
-    if (mode === 'heavy') return 2250;
-    return 2650;
+  private getBodyCutoff(mode: WeatherMode, densityScale: number): number {
+    if (this.indoor) return 520 + Math.min(340, densityScale * 120);
+    const boost = (densityScale - 1) * 420;
+    if (mode === 'drizzle') return Math.max(600, 920 + boost);
+    if (mode === 'steady') return Math.max(900, 1550 + boost);
+    if (mode === 'heavy') return Math.max(1400, 2400 + boost);
+    if (mode === 'thunderstorm') return Math.max(1800, 2950 + boost);
+    return Math.max(2200, 3500 + boost);
   }
 
-  private getPatterVol(mode: WeatherMode): number {
-    const scale = this.indoor ? 0.38 : 1;
-    if (mode === 'drizzle') return 0.06 * scale;
-    if (mode === 'steady') return 0.13 * scale;
-    if (mode === 'heavy') return 0.22 * scale;
-    return 0.27 * scale;
+  private getPatterVol(mode: WeatherMode, densityScale: number): number {
+    const scale = (this.indoor ? 0.38 : 1) * Math.pow(Math.max(0.4, densityScale), 0.9);
+    if (mode === 'drizzle') return Math.min(0.75, 0.055 * scale);
+    if (mode === 'steady') return Math.min(0.75, 0.13 * scale);
+    if (mode === 'heavy') return Math.min(0.8, 0.25 * scale);
+    if (mode === 'thunderstorm') return Math.min(0.85, 0.33 * scale);
+    return Math.min(0.9, 0.42 * scale);
   }
 
-  private getPatterFreq(mode: WeatherMode): number {
-    if (this.indoor) return 1450;
-    if (mode === 'drizzle') return 2900;
-    if (mode === 'steady') return 3300;
-    return 3700;
+  private getPatterFreq(mode: WeatherMode, densityScale: number): number {
+    if (this.indoor) return 1350 + densityScale * 180;
+    const shift = (densityScale - 1) * 320;
+    if (mode === 'drizzle') return 2800 + shift;
+    if (mode === 'steady') return 3300 + shift;
+    if (mode === 'heavy') return 3750 + shift;
+    if (mode === 'thunderstorm') return 4050 + shift;
+    return 4400 + shift;
   }
 
   private getWindFreq(windX: number): number {
-    return (this.indoor ? 160 : 240) + Math.abs(windX) * (this.indoor ? 2.1 : 5.2);
+    return (this.indoor ? 160 : 240) + Math.abs(windX) * (this.indoor ? 2.1 : 5.5);
   }
 
   private getWindVol(mode: WeatherMode, windX: number): number {
     const base = Math.min(1, Math.abs(windX) / 55);
-    const stormScale = mode === 'thunderstorm' ? 0.16 : mode === 'heavy' ? 0.11 : 0.06;
+    const stormScale =
+      mode === 'deluge' ? 0.26 : mode === 'thunderstorm' ? 0.19 : mode === 'heavy' ? 0.12 : 0.06;
     return (0.008 + base * stormScale) * (this.indoor ? 0.4 : 1);
   }
 }

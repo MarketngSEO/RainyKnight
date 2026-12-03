@@ -1,6 +1,6 @@
-export type TownId = 'junky_town' | 'japan_town';
+export type TownId = 'junky_town' | 'japan_town' | 'harbor_pier' | 'metro_overpass';
 
-export type WeatherMode = 'drizzle' | 'steady' | 'heavy' | 'thunderstorm';
+export type WeatherMode = 'drizzle' | 'steady' | 'heavy' | 'thunderstorm' | 'deluge';
 
 export type InteriorViewMode = 'street' | 'coffee_shop' | 'window';
 
@@ -87,7 +87,16 @@ export interface BuildingDef {
 export interface JunkProp {
   id: string;
   x: number;
-  kind: 'crates' | 'tires' | 'pipes' | 'cardboard' | 'drain_grate' | 'utility_pole' | 'streetlamp';
+  kind:
+    | 'crates'
+    | 'tires'
+    | 'pipes'
+    | 'cardboard'
+    | 'drain_grate'
+    | 'utility_pole'
+    | 'streetlamp'
+    | 'steam_vent'
+    | 'dock_bollard';
   dripping?: boolean;
 }
 
@@ -147,9 +156,14 @@ export interface Character {
   isSmoking?: boolean;
   speed: number;
   strugglingInWind?: boolean;
+  runningForShelter?: boolean;
+  panicTimer?: number;
+  bravesStorm?: boolean;
   interactionIcon?: InteractionIcon | null;
   interactionTimer?: number;
   interactionCooldown?: number;
+  chatText?: string | null;
+  chatPauseTimer?: number;
 }
 
 export interface BlownUmbrella {
@@ -161,6 +175,30 @@ export interface BlownUmbrella {
   spin: number;
   palette: 'amber' | 'slate';
   life: number;
+}
+
+export type FlyingDebrisKind = 'tin_can' | 'trash_lid' | 'trash_bin' | 'newspaper' | 'plastic_bag';
+
+export interface FlyingDebris {
+  kind: FlyingDebrisKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  spin: number;
+  life: number;
+  color: string;
+}
+
+export interface LightningImpact {
+  x: number;
+  y: number;
+  targetKind: 'streetlamp' | 'pole' | 'puddle' | 'trash_can' | 'rooftop' | 'umbrella';
+  label: string;
+  life: number;
+  maxLife: number;
+  sparks: Array<{ x: number; y: number; vx: number; vy: number; color: string }>;
 }
 
 export interface GlassStreak {
@@ -190,7 +228,7 @@ export interface Raindrop {
   vy: number;
   length: number;
   alpha: number;
-  layer: 'bg' | 'fg';
+  layer: 'bg' | 'mid' | 'fg';
 }
 
 export interface PuddleRipple {
@@ -216,6 +254,9 @@ export interface LightningBolt {
   segments: Array<{ x1: number; y1: number; x2: number; y2: number }>;
   life: number;
   maxLife: number;
+  targetX?: number;
+  targetY?: number;
+  isWorldSpace?: boolean;
 }
 
 export interface FloatingLeaf {

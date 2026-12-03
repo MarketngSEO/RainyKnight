@@ -1,5 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Coffee, DoorOpen, Eye } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Coffee,
+  DoorOpen,
+  Eye,
+  Maximize2,
+  Menu,
+  Minimize2,
+  X,
+  Zap,
+} from 'lucide-react';
 import {
   CHAR_GROUND_Y,
   GROUND_Y,
@@ -14,7 +25,9 @@ import {
   drawBuildings,
   drawCharacter,
   drawFloatingLeaves,
+  drawFlyingDebris,
   drawGroundAndPuddles,
+  drawLightningImpacts,
   drawProps,
   drawRainAndSplashes,
   drawShelterBack,
@@ -33,61 +46,117 @@ import { renderWindowView } from '../engine/windowViewRenderer';
 import type {
   ActiveWindowRef,
   Character,
+  CharacterKind,
+  CharacterPose,
   CoffeeShopCameraMode,
+  CrowdDensityMode,
   InteriorViewMode,
   Shelter,
+  TownId,
   WeatherMode,
 } from '../types/simulator';
+import { ScreenOverlayMenu } from './ScreenOverlayMenu';
 
 interface TownCanvasProps {
+  townId: TownId;
   town: TownConfig;
   weather: WeatherMode;
   windX: number;
   rainDensityScale: number;
+  crowdMode: CrowdDensityMode;
   interiorView: InteriorViewMode;
   coffeeCamMode: CoffeeShopCameraMode;
   activeWindow: ActiveWindowRef | null;
   isPaused: boolean;
   simSpeed: 1 | 2;
+  audioEnabled: boolean;
+  audioVolume: number;
   characters: Character[];
   runtimeRef: React.MutableRefObject<SimRuntime>;
   camX: number;
   onCamXChange: (nextCamX: number) => void;
+  onTownChange: (townId: TownId) => void;
+  onWeatherChange: (weather: WeatherMode) => void;
+  onWindChange: (windX: number) => void;
+  onRainDensityChange: (scale: number) => void;
+  onCrowdModeChange: (mode: CrowdDensityMode) => void;
   onInteriorViewChange: (view: InteriorViewMode) => void;
   onCoffeeCamModeChange: (mode: CoffeeShopCameraMode) => void;
   onOpenWindow: (win: ActiveWindowRef) => void;
+  onOpenFeaturedWindow: () => void;
+  onTogglePause: () => void;
+  onSpeedChange: (speed: 1 | 2) => void;
+  onToggleAudio: () => void;
+  onAudioVolumeChange: (vol: number) => void;
+  onTriggerLightning: () => void;
   selectedCharId: string | null;
   selectedShelterId: string | null;
   onSelectCharacter: (id: string | null) => void;
   onSelectShelter: (id: string | null) => void;
+  onFocusShelter: (shelterId: string) => void;
+  onSendSelectedToShelter: (shelterId: string) => void;
+  onSetCharacterPose: (charId: string, pose: CharacterPose) => void;
+  onToggleUmbrella: (charId: string) => void;
+  onToggleRaincoat: (charId: string) => void;
+  onToggleSmoke: (charId: string) => void;
+  onMakeFree: (charId: string) => void;
+  onFreeAll: () => void;
+  onSpawnCharacter: (kind: CharacterKind) => void;
+  onResetSimulation: () => void;
   onThunderStrike: (distanceFactor: number) => void;
   onSyncHud: () => void;
 }
 
 export const TownCanvas: React.FC<TownCanvasProps> = ({
+  townId,
   town,
   weather,
   windX,
   rainDensityScale,
+  crowdMode,
   interiorView,
   coffeeCamMode,
   activeWindow,
   isPaused,
   simSpeed,
+  audioEnabled,
+  audioVolume,
   characters,
   runtimeRef,
   camX,
   onCamXChange,
+  onTownChange,
+  onWeatherChange,
+  onWindChange,
+  onRainDensityChange,
+  onCrowdModeChange,
   onInteriorViewChange,
   onCoffeeCamModeChange,
   onOpenWindow,
+  onOpenFeaturedWindow,
+  onTogglePause,
+  onSpeedChange,
+  onToggleAudio,
+  onAudioVolumeChange,
+  onTriggerLightning,
   selectedCharId,
   selectedShelterId,
   onSelectCharacter,
   onSelectShelter,
+  onFocusShelter,
+  onSendSelectedToShelter,
+  onSetCharacterPose,
+  onToggleUmbrella,
+  onToggleRaincoat,
+  onToggleSmoke,
+  onMakeFree,
+  onFreeAll,
+  onSpawnCharacter,
+  onResetSimulation,
   onThunderStrike,
   onSyncHud,
 }) => {
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const camXRef = useRef(camX);
   const keysPressedRef = useRef<Set<string>>(new Set());
@@ -100,10 +169,20 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
   const [hoverLabel, setHoverLabel] = useState<string | null>(null);
   const [coffeeShopHovered, setCoffeeShopHovered] = useState<boolean>(false);
   const [hoveredWindow, setHoveredWindow] = useState<ActiveWindowRef | null>(null);
+  const [menuOpen, setMenuOpen] = useState<boolean>(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   useEffect(() => {
     camXRef.current = camX;
   }, [camX]);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -185,6 +264,15 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.imageSmoothingEnabled = false;
+          const shake = runtimeRef.current.cameraShake;
+          const shakeX = shake > 0.15 ? Math.round((Math.random() - 0.5) * shake) : 0;
+          const shakeY = shake > 0.15 ? Math.round((Math.random() - 0.5) * shake) : 0;
+
+          ctx.save();
+          if (shakeX !== 0 || shakeY !== 0) {
+            ctx.translate(shakeX, shakeY);
+          }
+
           if (interiorView === 'coffee_shop') {
             renderCoffeeShopInterior(
               ctx,
@@ -192,13 +280,15 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
               characters,
               runtimeRef.current.raindrops,
               runtimeRef.current.blownUmbrellas,
+              runtimeRef.current.flyingDebris,
+              runtimeRef.current.lightningImpacts,
+              runtimeRef.current.smokePuffs,
               runtimeRef.current.glassStreaks,
               runtimeRef.current.bolts,
               runtimeRef.current.flashAlpha,
               windX,
               weather,
-              totalTimeSec,
-              coffeeCamMode
+              totalTimeSec
             );
           } else if (interiorView === 'window' && activeWindow) {
             renderWindowView(
@@ -210,6 +300,8 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
               runtimeRef.current.ripples,
               runtimeRef.current.splashes,
               runtimeRef.current.blownUmbrellas,
+              runtimeRef.current.flyingDebris,
+              runtimeRef.current.lightningImpacts,
               runtimeRef.current.leaves,
               runtimeRef.current.smokePuffs,
               runtimeRef.current.glassStreaks,
@@ -217,7 +309,11 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
               runtimeRef.current.flashAlpha,
               windX,
               weather,
-              totalTimeSec
+              totalTimeSec,
+              runtimeRef.current.shortedLampX,
+              runtimeRef.current.shortedLampTimer,
+              runtimeRef.current.electrifiedPuddleX,
+              runtimeRef.current.electrifiedPuddleTimer
             );
           } else {
             renderScene(
@@ -235,6 +331,8 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
               hoveredWindow
             );
           }
+
+          ctx.restore();
         }
       }
 
@@ -341,11 +439,7 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (interiorView === 'coffee_shop') {
-      setHoverLabel(
-        coffeeCamMode === 'mug_closeup'
-          ? `Hot Coffee Mug · Rain streaks outside ${town.coffeeShopName}`
-          : `Inside ${town.coffeeShopName} · Watching rain on the glass wall`
-      );
+      setHoverLabel(`Hot Coffee Mug · Watching rain streak down ${town.coffeeShopName}'s glass`);
       return;
     }
     if (interiorView === 'window' && activeWindow) {
@@ -374,7 +468,9 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
     if (char) {
       setCoffeeShopHovered(false);
       setHoveredWindow(null);
-      setHoverLabel(`${char.name} · ${char.pose}${char.isSmoking ? ' · Smoking' : ''}${char.stayPut ? ' · Staying' : ''}`);
+      setHoverLabel(
+        `${char.name} · ${char.pose}${(char.panicTimer ?? 0) > 0 ? ' · Panicking' : char.runningForShelter ? ' · Running for shelter' : ''}${char.isSmoking ? ' · Smoking' : ''}${char.stayPut ? ' · Staying' : ''}`
+      );
       return;
     }
     const shelter = findShelterAt(wx, wy);
@@ -387,7 +483,7 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
     if (isPointInCoffeeShop(lx, wy)) {
       setCoffeeShopHovered(true);
       setHoveredWindow(null);
-      setHoverLabel(`Tap ${town.coffeeShopName} to step inside & view glass wall or hot coffee mug`);
+      setHoverLabel(`Tap ${town.coffeeShopName} for hot coffee mug & rain-streaked glass view`);
       return;
     }
     const win = findWindowAt(lx, wy);
@@ -472,76 +568,171 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
     onCamXChange(next);
   };
 
+  const toggleFullscreen = async () => {
+    const el = stageRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else {
+      await el.requestFullscreen();
+    }
+  };
+
   const isInteractiveHover = coffeeShopHovered || hoveredWindow !== null;
+  const strikeMessage = runtimeRef.current.lastStrikeLabel;
 
   return (
-    <div className="relative w-full overflow-hidden rounded-xl border border-slate-800 bg-[#070B12] shadow-2xl">
-      <canvas
-        ref={canvasRef}
-        width={VIEW_WIDTH}
-        height={LOGICAL_HEIGHT}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerLeave={() => {
-          dragStateRef.current.active = false;
-          setCoffeeShopHovered(false);
-          setHoveredWindow(null);
-          setHoverLabel(null);
-        }}
-        className={`pixelated block w-full aspect-video select-none touch-none ${
-          isInteractiveHover ? 'cursor-pointer' : interiorView !== 'street' ? 'cursor-default' : 'cursor-crosshair'
-        }`}
-      />
+    <div
+      ref={stageRef}
+      className={`relative w-full overflow-hidden border border-slate-800 bg-[#070B12] shadow-2xl ${
+        isFullscreen ? 'flex h-screen flex-col justify-between rounded-none border-0' : 'rounded-xl'
+      }`}
+    >
+      <div className={`relative w-full ${isFullscreen ? 'flex-1 min-h-0 flex items-center justify-center bg-[#070B12]' : ''}`}>
+        <canvas
+          ref={canvasRef}
+          width={VIEW_WIDTH}
+          height={LOGICAL_HEIGHT}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={() => {
+            dragStateRef.current.active = false;
+            setCoffeeShopHovered(false);
+            setHoveredWindow(null);
+            setHoverLabel(null);
+          }}
+          className={`pixelated block select-none touch-none ${
+            isFullscreen ? 'h-full w-full object-contain' : 'w-full aspect-video'
+          } ${
+            isInteractiveHover ? 'cursor-pointer' : interiorView !== 'street' ? 'cursor-default' : 'cursor-crosshair'
+          }`}
+        />
 
-      {interiorView === 'street' ? (
-        <>
+        {/* Top-Left Transparent Screen Controls (Hamburger Menu, Lightning Strike, Fullscreen) */}
+        <div className="absolute left-3 top-3 z-20 flex items-center gap-2">
           <button
             type="button"
-            onClick={() => panBy(-260)}
-            disabled={camX <= 1}
-            aria-label="Pan street left"
-            className="absolute left-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700/80 bg-[#0B1018]/85 text-slate-200 transition-colors hover:border-amber-500/60 hover:text-amber-300 disabled:opacity-25 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-400"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? 'Close on-screen controls' : 'Open on-screen controls'}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/30 px-2.5 py-2 text-xs font-medium text-white backdrop-blur-[2px] transition-colors hover:bg-black/50 whitespace-nowrap"
           >
-            <ChevronLeft className="h-5 w-5" />
+            {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            <span>Controls</span>
           </button>
 
           <button
             type="button"
-            onClick={() => panBy(260)}
-            disabled={camX >= WORLD_WIDTH - VIEW_WIDTH - 1}
-            aria-label="Pan street right"
-            className="absolute right-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700/80 bg-[#0B1018]/85 text-slate-200 transition-colors hover:border-amber-500/60 hover:text-amber-300 disabled:opacity-25 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-400"
+            onClick={onTriggerLightning}
+            title="Strike a random target with lightning"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/30 px-2.5 py-2 text-xs font-medium text-white backdrop-blur-[2px] transition-colors hover:bg-white/20 whitespace-nowrap"
           >
-            <ChevronRight className="h-5 w-5" />
+            <Zap className="h-3.5 w-3.5" />
+            <span>Strike Lightning</span>
           </button>
-        </>
-      ) : (
-        <div className="absolute right-4 top-4 flex items-center gap-2">
-          {interiorView === 'coffee_shop' && (
-            <button
-              type="button"
-              onClick={() =>
-                onCoffeeCamModeChange(coffeeCamMode === 'wide' ? 'mug_closeup' : 'wide')
-              }
-              className="inline-flex items-center gap-2 rounded-lg border border-amber-400/60 bg-[#0B1018]/92 px-3.5 py-2 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-500 hover:text-slate-950 whitespace-nowrap"
-            >
-              <Coffee className="h-4 w-4" />
-              <span>{coffeeCamMode === 'wide' ? 'Hot Coffee Mug View' : 'Wide Glass Wall View'}</span>
-            </button>
-          )}
+
           <button
             type="button"
-            onClick={() => onInteriorViewChange('street')}
-            className="inline-flex items-center gap-2 rounded-lg border border-amber-500/50 bg-[#0B1018]/92 px-3.5 py-2 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-500 hover:text-slate-950 whitespace-nowrap"
+            onClick={() => void toggleFullscreen()}
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/25 bg-black/30 text-white backdrop-blur-[2px] transition-colors hover:bg-black/50"
           >
-            <DoorOpen className="h-4 w-4" />
-            <span>Step Outside to Street</span>
+            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </button>
         </div>
-      )}
 
-      <div className="flex items-center justify-between border-t border-slate-800/90 bg-[#0D131D] px-4 py-2 text-xs text-slate-400">
+        {/* Transparent Lightning Impact Banner */}
+        {strikeMessage && (
+          <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-lg border border-white/30 bg-black/35 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-[2px] whitespace-nowrap">
+            {strikeMessage}
+          </div>
+        )}
+
+        {/* Transparent White-Text Hamburger Control Drawer */}
+        <ScreenOverlayMenu
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          townId={townId}
+          town={town}
+          weather={weather}
+          windX={windX}
+          rainDensityScale={rainDensityScale}
+          crowdMode={crowdMode}
+          interiorView={interiorView}
+          coffeeCamMode={coffeeCamMode}
+          isPaused={isPaused}
+          simSpeed={simSpeed}
+          audioEnabled={audioEnabled}
+          audioVolume={audioVolume}
+          clockMinutes={runtimeRef.current.clockMinutes}
+          characters={characters}
+          selectedCharId={selectedCharId}
+          selectedShelterId={selectedShelterId}
+          onTownChange={onTownChange}
+          onWeatherChange={onWeatherChange}
+          onWindChange={onWindChange}
+          onRainDensityChange={onRainDensityChange}
+          onCrowdModeChange={onCrowdModeChange}
+          onInteriorViewChange={onInteriorViewChange}
+          onCoffeeCamModeChange={onCoffeeCamModeChange}
+          onOpenFeaturedWindow={onOpenFeaturedWindow}
+          onTogglePause={onTogglePause}
+          onSpeedChange={onSpeedChange}
+          onToggleAudio={onToggleAudio}
+          onAudioVolumeChange={onAudioVolumeChange}
+          onTriggerLightning={onTriggerLightning}
+          onSelectCharacter={(id) => onSelectCharacter(id)}
+          onFocusShelter={onFocusShelter}
+          onSendSelectedToShelter={onSendSelectedToShelter}
+          onSetCharacterPose={onSetCharacterPose}
+          onToggleUmbrella={onToggleUmbrella}
+          onToggleRaincoat={onToggleRaincoat}
+          onToggleSmoke={onToggleSmoke}
+          onMakeFree={onMakeFree}
+          onFreeAll={onFreeAll}
+          onSpawnCharacter={onSpawnCharacter}
+          onResetSimulation={onResetSimulation}
+        />
+
+        {interiorView === 'street' ? (
+          <>
+            <button
+              type="button"
+              onClick={() => panBy(-260)}
+              disabled={camX <= 1}
+              aria-label="Pan street left"
+              className="absolute left-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700/80 bg-[#0B1018]/85 text-slate-200 transition-colors hover:border-amber-500/60 hover:text-amber-300 disabled:opacity-25 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-400"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => panBy(260)}
+              disabled={camX >= WORLD_WIDTH - VIEW_WIDTH - 1}
+              aria-label="Pan street right"
+              className="absolute right-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700/80 bg-[#0B1018]/85 text-slate-200 transition-colors hover:border-amber-500/60 hover:text-amber-300 disabled:opacity-25 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-400"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </>
+        ) : (
+          <div className="absolute right-4 top-3 z-20 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onInteriorViewChange('street')}
+              className="inline-flex items-center gap-2 rounded-lg border border-amber-500/50 bg-[#0B1018]/92 px-3.5 py-2 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-500 hover:text-slate-950 whitespace-nowrap"
+            >
+              <DoorOpen className="h-4 w-4" />
+              <span>Step Outside to Street</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between border-t border-slate-800/90 bg-[#0D131D] px-4 py-2 text-xs text-slate-400 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <span className="font-medium text-slate-200 whitespace-nowrap">
             {interiorView === 'coffee_shop'
@@ -552,7 +743,9 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
           </span>
           <span aria-hidden="true">·</span>
           <span className="truncate text-slate-400">
-            {hoverLabel ?? 'Tap the Coffee Shop or any upstairs window to look outside · Click characters or shelters'}
+            {strikeMessage ??
+              hoverLabel ??
+              'Tap Coffee Shop or any window · Use Controls menu for fullscreen weather & characters'}
           </span>
         </div>
 
@@ -598,11 +791,31 @@ function renderScene(
 ) {
   drawSkyAndDistantSkyline(ctx, town, camX, timeSec, runtime.flashAlpha, runtime.bolts);
   drawBuildings(ctx, town, camX, timeSec, runtime.flashAlpha, coffeeShopHovered, hoveredWindow);
-  drawGroundAndPuddles(ctx, town, camX, runtime.ripples, timeSec, runtime.flashAlpha);
-  drawProps(ctx, town.props, camX, timeSec);
+  drawGroundAndPuddles(
+    ctx,
+    town,
+    camX,
+    runtime.ripples,
+    timeSec,
+    runtime.flashAlpha,
+    weather,
+    runtime.electrifiedPuddleX,
+    runtime.electrifiedPuddleTimer
+  );
+  drawProps(
+    ctx,
+    town.props,
+    camX,
+    timeSec,
+    runtime.shortedLampX,
+    runtime.shortedLampTimer
+  );
+
+  const trashRattleX =
+    runtime.trashCanRattleTimer > 0 ? Math.round(Math.sin(timeSec * 55) * 2) : 0;
 
   for (const shelter of town.shelters) {
-    drawShelterBack(ctx, shelter, camX, shelter.id === selectedShelterId);
+    drawShelterBack(ctx, shelter, camX, shelter.id === selectedShelterId, trashRattleX);
   }
 
   const sortedChars = [...characters].sort((a, b) => {
@@ -615,12 +828,14 @@ function renderScene(
   }
 
   for (const shelter of town.shelters) {
-    drawShelterFront(ctx, shelter, camX);
+    drawShelterFront(ctx, shelter, camX, trashRattleX);
   }
 
   drawSmokePuffs(ctx, runtime.smokePuffs, camX);
   drawBlownUmbrellas(ctx, runtime.blownUmbrellas, camX);
+  drawFlyingDebris(ctx, runtime.flyingDebris, camX);
   drawFloatingLeaves(ctx, runtime.leaves, camX);
+  drawLightningImpacts(ctx, runtime.lightningImpacts, camX);
 
   drawRainAndSplashes(
     ctx,

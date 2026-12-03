@@ -4,6 +4,7 @@ import {
   CloudRain,
   CloudLightning,
   CloudHail,
+  CloudRainWind,
   Volume2,
   VolumeX,
   RotateCcw,
@@ -164,68 +165,51 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
 
         <div className="grid grid-cols-2 gap-2">
           <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#0B1018] p-1 border border-slate-800 col-span-2">
-            <button
-              type="button"
-              onClick={() => onTownChange('junky_town')}
-              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                townId === 'junky_town'
-                  ? 'bg-slate-800 text-amber-300 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Junky Town · Dusk
-            </button>
-            <button
-              type="button"
-              onClick={() => onTownChange('japan_town')}
-              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                townId === 'japan_town'
-                  ? 'bg-slate-800 text-amber-300 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Japan Town · Night
-            </button>
+            {(
+              [
+                { id: 'junky_town', label: 'Junky Town · Dusk' },
+                { id: 'japan_town', label: 'Japan Town · Night' },
+                { id: 'harbor_pier', label: 'Harbor Pier · Fog' },
+                { id: 'metro_overpass', label: 'Metro Overpass · Rain' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onTownChange(opt.id)}
+                className={`rounded-md px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                  townId === opt.id
+                    ? 'bg-slate-800 text-amber-300 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
 
           <button
             type="button"
             onClick={() => {
-              if (interiorView === 'coffee_shop' && coffeeCamMode === 'wide') {
-                onInteriorViewChange('street');
-              } else {
-                onCoffeeCamModeChange('wide');
-                onInteriorViewChange('coffee_shop');
-              }
-            }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
-              interiorView === 'coffee_shop' && coffeeCamMode === 'wide'
-                ? 'border-amber-500 bg-amber-500 text-slate-950 font-semibold'
-                : 'border-slate-700 bg-[#0B1018] text-amber-200 hover:border-amber-500/60'
-            }`}
-          >
-            <Coffee className="h-3.5 w-3.5 shrink-0" />
-            <span>Café Glass View</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (interiorView === 'coffee_shop' && coffeeCamMode === 'mug_closeup') {
+              if (interiorView === 'coffee_shop') {
                 onInteriorViewChange('street');
               } else {
                 onCoffeeCamModeChange('mug_closeup');
                 onInteriorViewChange('coffee_shop');
               }
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
-              interiorView === 'coffee_shop' && coffeeCamMode === 'mug_closeup'
+            className={`col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+              interiorView === 'coffee_shop'
                 ? 'border-amber-500 bg-amber-500 text-slate-950 font-semibold'
                 : 'border-slate-700 bg-[#0B1018] text-amber-200 hover:border-amber-500/60'
             }`}
           >
             <Coffee className="h-3.5 w-3.5 shrink-0" />
-            <span>Hot Coffee Mug</span>
+            <span>
+              {interiorView === 'coffee_shop'
+                ? 'Coffee Mug View · Step Outside'
+                : 'Hot Coffee Mug View (Coffee Shop)'}
+            </span>
           </button>
 
           <button
@@ -272,6 +256,7 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
                 { id: 'steady', label: 'Steady', Icon: CloudRain },
                 { id: 'heavy', label: 'Heavy Rain', Icon: CloudHail },
                 { id: 'thunderstorm', label: 'Thunderstorm', Icon: CloudLightning },
+                { id: 'deluge', label: 'Max Deluge', Icon: CloudRainWind },
               ] as const
             ).map(({ id, label, Icon }) => (
               <button
@@ -279,6 +264,8 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
                 type="button"
                 onClick={() => onWeatherChange(id)}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                  id === 'deluge' ? 'col-span-2' : ''
+                } ${
                   weather === id
                     ? 'bg-slate-800 text-amber-300'
                     : 'text-slate-400 hover:text-slate-200'
@@ -333,7 +320,7 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
             <input
               type="range"
               min={0.5}
-              max={1.8}
+              max={2.5}
               step={0.1}
               value={rainDensityScale}
               onChange={(e) => onRainDensityChange(Number(e.target.value))}
@@ -351,8 +338,8 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
             </div>
             <input
               type="range"
-              min={-75}
-              max={75}
+              min={-110}
+              max={110}
               step={5}
               value={windX}
               onChange={(e) => onWindChange(Number(e.target.value))}
@@ -484,7 +471,13 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
                     </span>
                   </div>
                   <div className="mt-0.5 text-xs text-slate-400 truncate">
-                    <span className="capitalize text-amber-300/90">{char.pose}</span>
+                    <span className="capitalize text-amber-300/90">
+                      {(char.panicTimer ?? 0) > 0
+                        ? 'Panicking for cover'
+                        : char.runningForShelter
+                          ? 'Running for cover'
+                          : char.pose}
+                    </span>
                     {char.isSmoking && <span className="text-orange-300/90"> · Smoking</span>}
                     <span aria-hidden="true"> · </span>
                     <span>{shelterName ? `In ${shelterName}` : 'On street'}</span>

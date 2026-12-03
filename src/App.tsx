@@ -43,7 +43,7 @@ export default function App() {
   const [rainDensityScale, setRainDensityScale] = useState<number>(1.0);
   const [crowdMode, setCrowdMode] = useState<CrowdDensityMode>('balanced');
   const [interiorView, setInteriorView] = useState<InteriorViewMode>('street');
-  const [coffeeCamMode, setCoffeeCamMode] = useState<CoffeeShopCameraMode>('wide');
+  const [coffeeCamMode, setCoffeeCamMode] = useState<CoffeeShopCameraMode>('mug_closeup');
   const [activeWindow, setActiveWindow] = useState<ActiveWindowRef | null>(null);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [simSpeed, setSimSpeed] = useState<1 | 2>(1);
@@ -80,17 +80,18 @@ export default function App() {
         weather,
         windX,
         audioVolume,
-        interiorView !== 'street'
+        interiorView !== 'street',
+        rainDensityScale
       );
     }
-  }, [weather, windX, audioVolume, audioEnabled, interiorView]);
+  }, [weather, windX, audioVolume, audioEnabled, interiorView, rainDensityScale]);
 
   const handleToggleAudio = () => {
     if (audioEnabled) {
       audioRef.current.stop();
       setAudioEnabled(false);
     } else {
-      audioRef.current.start(weather, windX, audioVolume, interiorView !== 'street');
+      audioRef.current.start(weather, windX, audioVolume, interiorView !== 'street', rainDensityScale);
       setAudioEnabled(true);
     }
   };
@@ -105,7 +106,33 @@ export default function App() {
   );
 
   const handleTriggerLightning = () => {
-    triggerLightningStrike(runtimeRef.current, camX, handleThunderStrike);
+    triggerLightningStrike(
+      runtimeRef.current,
+      camX,
+      handleThunderStrike,
+      town,
+      charactersRef.current,
+      windX
+    );
+    syncHud();
+  };
+
+  const handleWeatherChange = (nextWeather: WeatherMode) => {
+    setWeather(nextWeather);
+    const storming =
+      nextWeather === 'heavy' || nextWeather === 'thunderstorm' || nextWeather === 'deluge';
+    if (storming) {
+      for (const char of charactersRef.current) {
+        if (!char.stayPut && !char.manualPoseLock && !char.occupiedShelterId && !char.bravesStorm) {
+          assignAutonomousTarget(char, town, charactersRef.current, nextWeather);
+        }
+      }
+    } else {
+      for (const char of charactersRef.current) {
+        char.runningForShelter = false;
+      }
+    }
+    syncHud();
   };
 
   const handleTownChange = (nextTownId: TownId) => {
@@ -295,6 +322,7 @@ export default function App() {
       wearingRaincoat: tpl.wearingRaincoat,
       hasSleepingBag: tpl.hasSleepingBag,
       isSmoking: false,
+      bravesStorm: Math.random() < 0.22,
       speed: tpl.speed,
     };
     charactersRef.current.push(newChar);
@@ -308,7 +336,7 @@ export default function App() {
     setSelectedCharId(charactersRef.current[0]?.id ?? null);
     setSelectedShelterId(null);
     setInteriorView('street');
-    setCoffeeCamMode('wide');
+    setCoffeeCamMode('mug_closeup');
     setActiveWindow(null);
     setCamX(390);
     setIsPaused(false);
@@ -372,26 +400,51 @@ export default function App() {
         {activeView === 'simulator' ? (
           <div className="space-y-6">
             <TownCanvas
+              townId={townId}
               town={town}
               weather={weather}
               windX={windX}
               rainDensityScale={rainDensityScale}
+              crowdMode={crowdMode}
               interiorView={interiorView}
               coffeeCamMode={coffeeCamMode}
               activeWindow={activeWindow}
               isPaused={isPaused}
               simSpeed={simSpeed}
+              audioEnabled={audioEnabled}
+              audioVolume={audioVolume}
               characters={charactersRef.current}
               runtimeRef={runtimeRef}
               camX={camX}
               onCamXChange={setCamX}
+              onTownChange={handleTownChange}
+              onWeatherChange={handleWeatherChange}
+              onWindChange={setWindX}
+              onRainDensityChange={setRainDensityScale}
+              onCrowdModeChange={handleCrowdModeChange}
               onInteriorViewChange={setInteriorView}
               onCoffeeCamModeChange={setCoffeeCamMode}
               onOpenWindow={handleOpenWindow}
+              onOpenFeaturedWindow={handleOpenFeaturedWindow}
+              onTogglePause={() => setIsPaused((p) => !p)}
+              onSpeedChange={setSimSpeed}
+              onToggleAudio={handleToggleAudio}
+              onAudioVolumeChange={setAudioVolume}
+              onTriggerLightning={handleTriggerLightning}
               selectedCharId={selectedCharId}
               selectedShelterId={selectedShelterId}
               onSelectCharacter={handleSelectCharacter}
               onSelectShelter={setSelectedShelterId}
+              onFocusShelter={handleFocusShelter}
+              onSendSelectedToShelter={handleSendSelectedToShelter}
+              onSetCharacterPose={handleSetCharacterPose}
+              onToggleUmbrella={handleToggleUmbrella}
+              onToggleRaincoat={handleToggleRaincoat}
+              onToggleSmoke={handleToggleSmoke}
+              onMakeFree={handleMakeFree}
+              onFreeAll={handleFreeAll}
+              onSpawnCharacter={handleSpawnCharacter}
+              onResetSimulation={handleResetSimulation}
               onThunderStrike={handleThunderStrike}
               onSyncHud={syncHud}
             />
@@ -413,7 +466,7 @@ export default function App() {
               selectedCharId={selectedCharId}
               selectedShelterId={selectedShelterId}
               onTownChange={handleTownChange}
-              onWeatherChange={setWeather}
+              onWeatherChange={handleWeatherChange}
               onWindChange={setWindX}
               onRainDensityChange={setRainDensityScale}
               onCrowdModeChange={handleCrowdModeChange}

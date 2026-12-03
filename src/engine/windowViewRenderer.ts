@@ -4,8 +4,10 @@ import type {
   BlownUmbrella,
   Character,
   FloatingLeaf,
+  FlyingDebris,
   GlassStreak,
   LightningBolt,
+  LightningImpact,
   PuddleRipple,
   Raindrop,
   SmokePuff,
@@ -17,7 +19,9 @@ import {
   drawBuildings,
   drawCharacter,
   drawFloatingLeaves,
+  drawFlyingDebris,
   drawGroundAndPuddles,
+  drawLightningImpacts,
   drawProps,
   drawRainAndSplashes,
   drawShelterBack,
@@ -45,6 +49,8 @@ export function renderWindowView(
   ripples: PuddleRipple[],
   splashes: SplashParticle[],
   blownUmbrellas: BlownUmbrella[],
+  flyingDebris: FlyingDebris[],
+  lightningImpacts: LightningImpact[],
   leaves: FloatingLeaf[],
   smokePuffs: SmokePuff[],
   glassStreaks: GlassStreak[],
@@ -52,7 +58,11 @@ export function renderWindowView(
   flashAlpha: number,
   windX: number,
   weather: WeatherMode,
-  timeSec: number
+  timeSec: number,
+  shortedLampX: number | null,
+  shortedLampTimer: number,
+  electrifiedPuddleX: number | null,
+  electrifiedPuddleTimer: number
 ) {
   // Center the outdoor camera on the tapped window's street coordinate so you look out over everything!
   const outdoorCamX = Math.max(0, Math.min(WORLD_WIDTH - VIEW_WIDTH, windowRef.worldX - VIEW_WIDTH / 2));
@@ -60,8 +70,18 @@ export function renderWindowView(
   // 1. Render EVERYTHING outside the window (sky, lightning, skyline, buildings, balconies, street, puddles, shelters, people!)
   drawSkyAndDistantSkyline(ctx, town, outdoorCamX, timeSec, flashAlpha, bolts);
   drawBuildings(ctx, town, outdoorCamX, timeSec, flashAlpha, false, null);
-  drawGroundAndPuddles(ctx, town, outdoorCamX, ripples, timeSec, flashAlpha);
-  drawProps(ctx, town.props, outdoorCamX, timeSec);
+  drawGroundAndPuddles(
+    ctx,
+    town,
+    outdoorCamX,
+    ripples,
+    timeSec,
+    flashAlpha,
+    weather,
+    electrifiedPuddleX,
+    electrifiedPuddleTimer
+  );
+  drawProps(ctx, town.props, outdoorCamX, timeSec, shortedLampX, shortedLampTimer);
 
   for (const shelter of town.shelters) {
     drawShelterBack(ctx, shelter, outdoorCamX, false);
@@ -75,7 +95,9 @@ export function renderWindowView(
   }
   drawSmokePuffs(ctx, smokePuffs, outdoorCamX);
   drawBlownUmbrellas(ctx, blownUmbrellas, outdoorCamX);
+  drawFlyingDebris(ctx, flyingDebris, outdoorCamX);
   drawFloatingLeaves(ctx, leaves, outdoorCamX);
+  drawLightningImpacts(ctx, lightningImpacts, outdoorCamX);
   drawRainAndSplashes(ctx, raindrops, splashes, outdoorCamX, windX, weather, flashAlpha);
 
   // Subtle raindrops sliding down the apartment window pane
@@ -97,10 +119,38 @@ export function renderWindowView(
   }
 
   // 2. Interior Room Wall framing ONLY the window and wall!
-  const wallDark = town.id === 'japan_town' ? '#120E0C' : '#11141B';
-  const wallMid = town.id === 'japan_town' ? '#1C1511' : '#1A1F29';
-  const trimWood = town.id === 'japan_town' ? '#362216' : '#2A211B';
-  const trimLight = town.id === 'japan_town' ? '#523522' : '#42342A';
+  const wallDark =
+    town.id === 'japan_town'
+      ? '#120E0C'
+      : town.id === 'harbor_pier'
+        ? '#0E151D'
+        : town.id === 'metro_overpass'
+          ? '#161113'
+          : '#11141B';
+  const wallMid =
+    town.id === 'japan_town'
+      ? '#1C1511'
+      : town.id === 'harbor_pier'
+        ? '#15202B'
+        : town.id === 'metro_overpass'
+          ? '#21191C'
+          : '#1A1F29';
+  const trimWood =
+    town.id === 'japan_town'
+      ? '#362216'
+      : town.id === 'harbor_pier'
+        ? '#222F3A'
+        : town.id === 'metro_overpass'
+          ? '#30211D'
+          : '#2A211B';
+  const trimLight =
+    town.id === 'japan_town'
+      ? '#523522'
+      : town.id === 'harbor_pier'
+        ? '#354859'
+        : town.id === 'metro_overpass'
+          ? '#4A332C'
+          : '#42342A';
 
   // Top, Left, Right, Bottom interior walls
   px(ctx, 0, 0, VIEW_WIDTH, winTop, wallDark);
