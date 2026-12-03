@@ -1,0 +1,6 @@
+{
+  "name": "Duskwater — Rainy Town Simulator",
+  "description": "An interactive 16-bit pixel art rainy town simulator featuring two side-scrolling wet streets, six unlit shelters, puddle ripples, and characters walking, resting, laying, and sleeping out of the rain.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
