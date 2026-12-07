@@ -435,6 +435,9 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
             worldX: b.x + w.rx + w.w / 2,
             ry: w.ry,
             shoji: w.shoji,
+            lit: w.lit,
+            hasWatcher: w.hasWatcher,
+            watcherPose: w.watcherPose,
             label: b.signText ? `${b.signText} · ${floorLabel}` : `${town.name} · ${floorLabel}`,
           };
         }
@@ -544,7 +547,13 @@ export const TownCanvas: React.FC<TownCanvasProps> = ({
     if (win) {
       setCoffeeShopHovered(false);
       setHoveredWindow(win);
-      setHoverLabel(`Tap window (${win.label}) to look out from inside the room`);
+      if (win.hasWatcher) {
+        setHoverLabel(`Tap window (${win.label}) to stand inside with person & look across street`);
+      } else if (!win.lit) {
+        setHoverLabel(`Tap dark window (${win.label}) to look across street from dark room`);
+      } else {
+        setHoverLabel(`Tap window (${win.label}) to look across the opposite side of the street`);
+      }
       return;
     }
     setCoffeeShopHovered(false);

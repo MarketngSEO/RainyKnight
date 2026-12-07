@@ -245,7 +245,13 @@ export function triggerLightningStrike(
           s.kind === 'log_woodshed' ||
           s.kind === 'hollow_tree' ||
           s.kind === 'subway_kiosk' ||
-          s.kind === 'bridge_underpass')
+          s.kind === 'bridge_underpass' ||
+          s.kind === 'street_stall' ||
+          s.kind === 'park_gazebo' ||
+          s.kind === 'boat_hull' ||
+          s.kind === 'seawall_bunker' ||
+          s.kind === 'ticket_booth' ||
+          s.kind === 'carnival_tent')
       ) {
         const label =
           s.kind === 'trash_can'

@@ -5,9 +5,13 @@ export type TownId =
   | 'metro_overpass'
   | 'old_market'
   | 'hillside_station'
+  | 'neon_chinatown'
+  | 'botanical_greenhouse'
   | 'iron_junction'
   | 'pinewood_depot'
-  | 'subterranean_terminal';
+  | 'subterranean_terminal'
+  | 'coastal_lighthouse'
+  | 'abandoned_amusement';
 
 export type WeatherMode = 'drizzle' | 'steady' | 'heavy' | 'thunderstorm' | 'deluge';
 
@@ -48,7 +52,13 @@ export type ShelterKind =
   | 'log_woodshed'
   | 'hollow_tree'
   | 'subway_kiosk'
-  | 'bridge_underpass';
+  | 'bridge_underpass'
+  | 'street_stall'
+  | 'park_gazebo'
+  | 'boat_hull'
+  | 'seawall_bunker'
+  | 'ticket_booth'
+  | 'carnival_tent';
 
 export type Facing = 1 | -1;
 
@@ -59,7 +69,10 @@ export interface ActiveWindowRef {
   windowIndex: number;
   worldX: number;
   ry: number;
+  lit: boolean;
   shoji?: boolean;
+  hasWatcher?: boolean;
+  watcherPose?: 'leaning' | 'tea' | 'silhouette';
   label: string;
 }
 
@@ -124,7 +137,11 @@ export interface JunkProp {
     | 'rail_signal'
     | 'pine_tree'
     | 'coal_cart'
-    | 'iron_hydrant';
+    | 'iron_hydrant'
+    | 'neon_totem'
+    | 'park_fountain'
+    | 'lifebuoy_post'
+    | 'ticket_turnstile';
   dripping?: boolean;
 }
 

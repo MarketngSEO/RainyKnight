@@ -249,6 +249,9 @@ export default function App() {
           worldX: b.x + w.rx + w.w / 2,
           ry: w.ry,
           shoji: w.shoji,
+          lit: w.lit,
+          hasWatcher: w.hasWatcher,
+          watcherPose: w.watcherPose,
           label: b.signText ? `${b.signText} · Upper Window` : `${town.name} · Upper Window`,
         });
         return;
@@ -263,6 +266,9 @@ export default function App() {
         worldX: fallbackBuilding.x + w.rx + w.w / 2,
         ry: w.ry,
         shoji: w.shoji,
+        lit: w.lit,
+        hasWatcher: w.hasWatcher,
+        watcherPose: w.watcherPose,
         label: `${town.name} · Apartment Window`,
       });
     }

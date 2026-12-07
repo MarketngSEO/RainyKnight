@@ -77,7 +77,7 @@ export function drawSkyAndDistantSkyline(
   const cloudDark =
     town.id === 'junky_town'
       ? '#101928'
-      : town.id === 'harbor_pier'
+      : town.id === 'harbor_pier' || town.id === 'coastal_lighthouse'
         ? '#0E1926'
         : town.id === 'metro_overpass'
           ? '#111622'
@@ -87,15 +87,19 @@ export function drawSkyAndDistantSkyline(
               ? '#0A1220'
               : town.id === 'iron_junction'
                 ? '#0B0F18'
-                : town.id === 'pinewood_depot'
-                  ? '#0D1B26'
-                  : town.id === 'subterranean_terminal'
-                    ? '#09101E'
-                    : '#080F1D';
+                : town.id === 'pinewood_depot' || town.id === 'botanical_greenhouse'
+                  ? '#0D1C22'
+                  : town.id === 'neon_chinatown'
+                    ? '#170E16'
+                    : town.id === 'abandoned_amusement'
+                      ? '#131020'
+                      : town.id === 'subterranean_terminal'
+                        ? '#09101E'
+                        : '#080F1D';
   const cloudMid =
     town.id === 'junky_town'
       ? '#172235'
-      : town.id === 'harbor_pier'
+      : town.id === 'harbor_pier' || town.id === 'coastal_lighthouse'
         ? '#172638'
         : town.id === 'metro_overpass'
           ? '#1A2132'
@@ -105,11 +109,15 @@ export function drawSkyAndDistantSkyline(
               ? '#111C30'
               : town.id === 'iron_junction'
                 ? '#151C2B'
-                : town.id === 'pinewood_depot'
-                  ? '#172C3B'
-                  : town.id === 'subterranean_terminal'
-                    ? '#111B30'
-                    : '#0E172A';
+                : town.id === 'pinewood_depot' || town.id === 'botanical_greenhouse'
+                  ? '#162E32'
+                  : town.id === 'neon_chinatown'
+                    ? '#231622'
+                    : town.id === 'abandoned_amusement'
+                      ? '#1D1830'
+                      : town.id === 'subterranean_terminal'
+                        ? '#111B30'
+                        : '#0E172A';
   const cloudRim = flashAlpha > 0.15 ? '#94A3B8' : '#293B54';
   for (let i = -1; i < 5; i++) {
     const cx = i * 220 - (cloudShift % 220) - (Math.floor(camX * 0.12) % 220);
@@ -158,7 +166,7 @@ export function drawSkyAndDistantSkyline(
       ? '#1B2538'
       : town.id === 'junky_town'
         ? '#121925'
-        : town.id === 'harbor_pier'
+        : town.id === 'harbor_pier' || town.id === 'coastal_lighthouse'
           ? '#0F1A27'
           : town.id === 'metro_overpass'
             ? '#121722'
@@ -168,11 +176,15 @@ export function drawSkyAndDistantSkyline(
                 ? '#0D1524'
                 : town.id === 'iron_junction'
                   ? '#121722'
-                  : town.id === 'pinewood_depot'
-                    ? '#11202B'
-                    : town.id === 'subterranean_terminal'
-                      ? '#0C1422'
-                      : '#0A101B';
+                  : town.id === 'pinewood_depot' || town.id === 'botanical_greenhouse'
+                    ? '#102123'
+                    : town.id === 'neon_chinatown'
+                      ? '#19101A'
+                      : town.id === 'abandoned_amusement'
+                        ? '#151224'
+                        : town.id === 'subterranean_terminal'
+                          ? '#0C1422'
+                          : '#0A101B';
 
   if (town.hasHarborHorizon) {
     // Distant dark harbor bay, cargo cranes, lighthouse beacon & coastal mist
@@ -291,6 +303,84 @@ export function drawSkyAndDistantSkyline(
       px(ctx, sx + 12, canalTop - 10, 12, 16, '#0A101A');
       px(ctx, sx + 116, canalTop - 10, 12, 16, '#0A101A');
       px(ctx, sx + 4, canalTop - 20, 132, 2, '#24344D');
+    }
+  } else if (town.hasOceanHorizon) {
+    // Crashing gale ocean surf, rocky breakwater bluff & rotating cliffside lighthouse beam
+    const seaTop = skyBottom - 54;
+    px(ctx, 0, seaTop, VIEW_WIDTH, 54, '#07131E');
+    px(ctx, 0, seaTop, VIEW_WIDTH, 2, '#2B4C6B');
+    for (let sx = 0; sx < VIEW_WIDTH; sx += 38) {
+      const surge = Math.round(Math.sin(timeSec * 2.8 + sx * 0.08) * 3);
+      px(ctx, sx + surge, seaTop + 10, 20, 2, '#3B6487');
+      px(ctx, sx + 8 - surge, seaTop + 22, 24, 2, '#94A3B8');
+      px(ctx, sx + 4 + surge, seaTop + 34, 28, 2, '#CBD5E1');
+    }
+    // Jagged headland cliff & towering striped lighthouse
+    const lhX = 590 - Math.floor(camX * 0.14);
+    const lhY = seaTop - 94;
+    px(ctx, lhX - 54, seaTop - 16, 120, 22, '#0B131C');
+    px(ctx, lhX - 10, lhY + 26, 22, 72, '#1E293B');
+    px(ctx, lhX - 10, lhY + 42, 22, 12, '#7F1D1D');
+    px(ctx, lhX - 10, lhY + 66, 22, 12, '#7F1D1D');
+    px(ctx, lhX - 6, lhY + 8, 14, 18, '#FDE68A');
+    px(ctx, lhX - 8, lhY + 4, 18, 4, '#0F172A');
+    const sweep = Math.sin(timeSec * 1.15);
+    if (sweep > -0.3) {
+      const beamAlpha = (0.1 + Math.max(0, sweep) * 0.15).toFixed(2);
+      const beamDir = sweep >= 0 ? 1 : -1;
+      ctx.fillStyle = `rgba(253, 224, 71, ${beamAlpha})`;
+      ctx.beginPath();
+      ctx.moveTo(lhX + 1, lhY + 14);
+      ctx.lineTo(lhX + beamDir * 320, lhY - 34);
+      ctx.lineTo(lhX + beamDir * 320, lhY + 52);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (town.hasGreenhouseHorizon) {
+    // Misty Victorian glass conservatory domes & weeping park trees in background
+    for (let i = -1; i < 6; i++) {
+      const gx = i * 240 - (parallaxX % 240);
+      px(ctx, gx + 18, skyBottom - 78, 142, 78, '#0D211D');
+      px(ctx, gx + 36, skyBottom - 104, 106, 26, '#12322B');
+      px(ctx, gx + 62, skyBottom - 122, 54, 18, '#174238');
+      for (let pane = 0; pane < 6; pane++) {
+        px(ctx, gx + 28 + pane * 21, skyBottom - 70, 14, 52, '#225949');
+        if (pane % 2 === 0) {
+          px(ctx, gx + 30 + pane * 21, skyBottom - 54, 10, 28, '#34D399');
+        }
+      }
+    }
+    ctx.fillStyle = 'rgba(134, 239, 172, 0.1)';
+    ctx.fillRect(0, skyBottom - 44, VIEW_WIDTH, 44);
+  } else if (town.hasFerrisHorizon) {
+    // Giant misty boardwalk Ferris wheel & distant roller coaster crest
+    const fwX = 520 - Math.floor(camX * 0.18);
+    const fwY = skyBottom - 118;
+    const radius = 78;
+    // Steel A-frame support legs
+    for (let step = 0; step < 96; step += 2) {
+      px(ctx, fwX - Math.floor(step * 0.35), fwY + step, 3, 2, '#1E293B');
+      px(ctx, fwX + Math.floor(step * 0.35), fwY + step, 3, 2, '#1E293B');
+    }
+    // Rotating wheel rim, spokes & gondolas
+    for (let a = 0; a < 36; a++) {
+      const ang = (a / 36) * Math.PI * 2 + timeSec * 0.16;
+      const rx = fwX + Math.round(Math.cos(ang) * radius);
+      const ry = fwY + Math.round(Math.sin(ang) * radius);
+      px(ctx, rx - 1, ry - 1, 3, 3, a % 3 === 0 ? '#EC4899' : '#334155');
+      if (a % 3 === 0) {
+        // Spoke & gondola cab
+        for (let r = 10; r < radius; r += 8) {
+          px(ctx, fwX + Math.round(Math.cos(ang) * r), fwY + Math.round(Math.sin(ang) * r), 1, 1, '#334155');
+        }
+        px(ctx, rx - 4, ry + 1, 8, 6, a % 6 === 0 ? '#FBBF24' : '#4C1D95');
+      }
+    }
+    // Distant boardwalk pier trestle crest
+    for (let x = 0; x < VIEW_WIDTH; x += 26) {
+      const crest = Math.round(Math.sin((x + parallaxX) * 0.025) * 18);
+      px(ctx, x, skyBottom - 48 + crest, 26, 48 - crest, '#0E121D');
+      px(ctx, x, skyBottom - 50 + crest, 26, 2, '#334155');
     }
   } else if (town.hasRailYardHorizon) {
     // Industrial ironworks smokestacks, freight cranes & signal gantries
@@ -585,6 +675,29 @@ export function drawBuildings(
           const t = (x - x1) / span;
           const sag = Math.sin(t * Math.PI) * 21;
           px(ctx, x, wy + sag, 2, 1, '#090D14');
+        }
+      }
+    }
+  }
+
+  if (town.hasLanternWires) {
+    // Swaying overhead crimson lantern festoon strings across Chinatown alley
+    for (let spanIdx = 0; spanIdx < 7; spanIdx++) {
+      const x1 = spanIdx * 290 - Math.round(camX * 0.85);
+      const x2 = x1 + 290;
+      if (x2 < -20 || x1 > VIEW_WIDTH + 20) continue;
+      for (let x = x1; x <= x2; x += 4) {
+        if (x < -10 || x > VIEW_WIDTH + 10) continue;
+        const t = (x - x1) / 290;
+        const sag = Math.sin(t * Math.PI) * 26;
+        px(ctx, x, 76 + sag, 4, 1, '#090C11');
+        if ((x - x1) % 36 === 0) {
+          const sway = Math.round(Math.sin(timeSec * 2.3 + x * 0.05) * 1.5);
+          const ly = 78 + sag;
+          px(ctx, x - 3 + sway, ly, 7, 10, '#991B1B');
+          px(ctx, x - 2 + sway, ly + 2, 5, 6, '#FBBF24');
+          px(ctx, x - 2 + sway, ly, 5, 2, '#090C11');
+          px(ctx, x - 2 + sway, ly + 9, 5, 2, '#090C11');
         }
       }
     }
@@ -954,6 +1067,20 @@ export function drawGroundAndPuddles(
     }
   }
 
+  // Shimmering wet vertical pavement reflections under streetlamps & glowing shopfronts
+  for (const prop of town.props) {
+    if (prop.kind !== 'streetlamp' && prop.kind !== 'neon_totem') continue;
+    const lx = Math.round(prop.x - camX + 10);
+    if (lx < -50 || lx > VIEW_WIDTH + 50) continue;
+    const shimmer = Math.round(Math.sin(timeSec * 3.1 + prop.x * 0.08) * 1.5);
+    const colA = prop.kind === 'neon_totem' ? '#EF4444' : '#D97706';
+    const colB = prop.kind === 'neon_totem' ? '#38BDF8' : '#92400E';
+    for (let row = 0; row < 5; row++) {
+      const rw = Math.max(8, 28 - row * 4);
+      px(ctx, lx - Math.floor(rw / 2) + (row % 2 === 0 ? shimmer : -shimmer), GROUND_Y + 11 + row * 8, rw, 2, row < 2 ? colA : colB);
+    }
+  }
+
   for (const pud of town.puddles) {
     const isElectrified =
       electrifiedPuddleTimer > 0 &&
@@ -1177,6 +1304,48 @@ export function drawProps(
         px(ctx, sx + 3, CHAR_GROUND_Y - 20, 3, 18, '#B91C1C');
         px(ctx, sx - 2, CHAR_GROUND_Y - 17, 16, 5, '#450A0A');
         px(ctx, sx + 2, CHAR_GROUND_Y - 26, 8, 4, '#991B1B');
+        break;
+      }
+      case 'neon_totem': {
+        px(ctx, sx - 2, CHAR_GROUND_Y - 102, 22, 102, '#090C11');
+        px(ctx, sx, CHAR_GROUND_Y - 100, 18, 98, '#1E1B2E');
+        const pulse = Math.sin(timeSec * 3.4 + p.x) > -0.3;
+        px(ctx, sx + 3, CHAR_GROUND_Y - 94, 12, 74, pulse ? '#991B1B' : '#450A0A');
+        for (let gy = CHAR_GROUND_Y - 88; gy < CHAR_GROUND_Y - 26; gy += 14) {
+          px(ctx, sx + 5, gy, 8, 8, pulse ? '#FDE047' : '#92400E');
+        }
+        px(ctx, sx + 2, CHAR_GROUND_Y - 12, 14, 12, '#334155');
+        break;
+      }
+      case 'park_fountain': {
+        px(ctx, sx - 2, CHAR_GROUND_Y - 14, 52, 14, '#090C11');
+        px(ctx, sx, CHAR_GROUND_Y - 12, 48, 12, '#273447');
+        px(ctx, sx + 4, CHAR_GROUND_Y - 10, 40, 4, '#0C4A6E');
+        px(ctx, sx + 18, CHAR_GROUND_Y - 38, 12, 26, '#334155');
+        px(ctx, sx + 10, CHAR_GROUND_Y - 36, 28, 6, '#475569');
+        const spray = Math.floor((timeSec * 12) % 8);
+        px(ctx, sx + 22, CHAR_GROUND_Y - 46 - spray, 4, 8, '#BAE6FD');
+        px(ctx, sx + 14, CHAR_GROUND_Y - 28 + spray, 2, 6, '#7DD3FC');
+        px(ctx, sx + 32, CHAR_GROUND_Y - 28 + spray, 2, 6, '#7DD3FC');
+        break;
+      }
+      case 'lifebuoy_post': {
+        px(ctx, sx + 4, CHAR_GROUND_Y - 42, 6, 42, '#090C11');
+        px(ctx, sx + 5, CHAR_GROUND_Y - 41, 4, 41, '#334155');
+        px(ctx, sx - 4, CHAR_GROUND_Y - 38, 22, 22, '#090C11');
+        px(ctx, sx - 2, CHAR_GROUND_Y - 36, 18, 18, '#DC2626');
+        px(ctx, sx + 3, CHAR_GROUND_Y - 31, 8, 8, '#090C11');
+        px(ctx, sx - 2, CHAR_GROUND_Y - 29, 4, 4, '#F8FAFC');
+        px(ctx, sx + 12, CHAR_GROUND_Y - 29, 4, 4, '#F8FAFC');
+        break;
+      }
+      case 'ticket_turnstile': {
+        px(ctx, sx - 2, CHAR_GROUND_Y - 30, 38, 30, '#090C11');
+        px(ctx, sx, CHAR_GROUND_Y - 28, 12, 28, '#334155');
+        px(ctx, sx + 22, CHAR_GROUND_Y - 28, 12, 28, '#334155');
+        px(ctx, sx + 2, CHAR_GROUND_Y - 24, 6, 4, '#22C55E');
+        px(ctx, sx + 10, CHAR_GROUND_Y - 18, 14, 3, '#94A3B8');
+        px(ctx, sx + 12, CHAR_GROUND_Y - 24, 3, 14, '#CBD5E1');
         break;
       }
       case 'streetlamp': {
@@ -1513,6 +1682,66 @@ export function drawShelterBack(
       px(ctx, sx + 10, gy - shelter.height + 22, shelter.width - 20, shelter.height - 22, '#0A0E16');
       px(ctx, sx + 22, gy - 16, 46, 5, '#090C11');
       px(ctx, sx + 23, gy - 15, 44, 3, '#3B485B');
+      break;
+    }
+
+    case 'street_stall': {
+      // Shuttered unlit night market stall cart & timber counter
+      px(ctx, sx + 6, gy - shelter.height + 16, shelter.width - 12, shelter.height - 16, '#05070B');
+      px(ctx, sx + 10, gy - shelter.height + 20, shelter.width - 20, shelter.height - 20, '#0C1018');
+      px(ctx, sx + 12, gy - 26, shelter.width - 24, 26, '#2D1B14');
+      px(ctx, sx + 10, gy - 28, shelter.width - 20, 4, '#5C3828');
+      break;
+    }
+
+    case 'park_gazebo': {
+      // Unlit cast-iron botanical gazebo bay with curved iron bench
+      px(ctx, sx + 8, gy - shelter.height + 18, shelter.width - 16, shelter.height - 18, '#05080C');
+      px(ctx, sx + 14, gy - shelter.height + 22, shelter.width - 28, shelter.height - 22, '#091214');
+      px(ctx, sx + 20, gy - 16, shelter.width - 40, 5, '#090C11');
+      px(ctx, sx + 22, gy - 15, shelter.width - 44, 3, '#3F5249');
+      break;
+    }
+
+    case 'boat_hull': {
+      // Overturned dry-docked wooden skiff propped on driftwood blocks (unlit crawl pocket!)
+      px(ctx, sx + 8, gy - 44, shelter.width - 16, 44, '#05070B');
+      px(ctx, sx + 16, gy - 40, shelter.width - 32, 40, '#0B1018');
+      px(ctx, sx + 18, gy - 10, 18, 10, '#3D2B1F');
+      px(ctx, sx + shelter.width - 36, gy - 10, 18, 10, '#3D2B1F');
+      break;
+    }
+
+    case 'seawall_bunker': {
+      // Thick shadowed concrete storm bunker cave cut into coastal seawall
+      px(ctx, sx + 4, gy - shelter.height + 14, shelter.width - 8, shelter.height - 14, '#04060A');
+      px(ctx, sx + 10, gy - shelter.height + 18, shelter.width - 20, shelter.height - 18, '#090F17');
+      px(ctx, sx + 20, gy - 16, 48, 6, '#1E293B');
+      break;
+    }
+
+    case 'ticket_booth': {
+      // Dark unlit shuttered boardwalk ticket kiosk awning pocket
+      px(ctx, sx + 8, gy - shelter.height + 16, shelter.width - 16, shelter.height - 16, '#05070B');
+      px(ctx, sx + 14, gy - shelter.height + 20, shelter.width - 28, shelter.height - 20, '#0C101A');
+      px(ctx, sx + 20, gy - 34, shelter.width - 40, 14, '#181426');
+      break;
+    }
+
+    case 'carnival_tent': {
+      // Wide darkened striped circus tent entrance alcove
+      const mid = sx + Math.floor(shelter.width / 2);
+      for (let row = 0; row < shelter.height; row++) {
+        const t = row / shelter.height;
+        const halfW = Math.max(4, Math.floor((shelter.width / 2) * t));
+        px(ctx, mid - halfW - 1, gy - shelter.height + row, halfW * 2 + 2, 1, '#090C11');
+        px(ctx, mid - halfW, gy - shelter.height + row, halfW * 2, 1, row % 12 < 6 ? '#3D1520' : '#1E2233');
+      }
+      for (let row = 18; row < shelter.height; row++) {
+        const t = (row - 18) / (shelter.height - 18);
+        const halfOpen = Math.max(3, Math.floor(34 * t));
+        px(ctx, mid - halfOpen, gy - shelter.height + row, halfOpen * 2, 1, '#04060A');
+      }
       break;
     }
   }
@@ -1873,6 +2102,91 @@ export function drawShelterFront(
       px(ctx, sx + 2, topY + 20, 8, shelter.height - 20, '#2A3648');
       px(ctx, sx + shelter.width - 12, topY + 20, 12, shelter.height - 20, '#090C11');
       px(ctx, sx + shelter.width - 10, topY + 20, 8, shelter.height - 20, '#2A3648');
+      break;
+    }
+
+    case 'street_stall': {
+      const topY = gy - shelter.height;
+      px(ctx, sx + 3, topY + 18, 5, shelter.height - 18, '#090C11');
+      px(ctx, sx + 4, topY + 18, 3, shelter.height - 18, '#5C3828');
+      px(ctx, sx + shelter.width - 8, topY + 18, 5, shelter.height - 18, '#090C11');
+      px(ctx, sx + shelter.width - 7, topY + 18, 3, shelter.height - 18, '#5C3828');
+      px(ctx, sx - 4, topY, shelter.width + 8, 18, '#090C11');
+      for (let rx = sx - 2; rx < sx + shelter.width + 2; rx += 14) {
+        px(ctx, rx, topY + 2, 7, 14, '#7F1D1D');
+        px(ctx, rx + 7, topY + 2, 7, 14, '#1F2937');
+      }
+      break;
+    }
+
+    case 'park_gazebo': {
+      const topY = gy - shelter.height;
+      // Ornate dark wrought-iron Victorian conservatory cupola & pillars
+      px(ctx, sx + Math.floor(shelter.width / 2) - 4, topY - 6, 8, 8, '#475569');
+      px(ctx, sx + 14, topY, shelter.width - 28, 10, '#090C11');
+      px(ctx, sx + 16, topY + 2, shelter.width - 32, 6, '#1E3A34');
+      px(ctx, sx - 4, topY + 9, shelter.width + 8, 12, '#090C11');
+      px(ctx, sx - 2, topY + 11, shelter.width + 4, 8, '#16302B');
+      px(ctx, sx - 2, topY + 11, shelter.width + 4, 2, '#34D399');
+      px(ctx, sx + 4, topY + 21, 5, shelter.height - 21, '#1E293B');
+      px(ctx, sx + shelter.width - 9, topY + 21, 5, shelter.height - 21, '#1E293B');
+      break;
+    }
+
+    case 'boat_hull': {
+      // Overturned wooden rowboat keel & plank ribs creating a dry crawl hollow below
+      const topY = gy - shelter.height;
+      for (let row = 0; row < 28; row++) {
+        const t = row / 27;
+        const inset = Math.floor((1 - Math.sin(t * Math.PI * 0.5)) * 22);
+        px(ctx, sx + inset - 1, topY + row, shelter.width - inset * 2 + 2, 1, '#090C11');
+        px(
+          ctx,
+          sx + inset,
+          topY + row,
+          shelter.width - inset * 2,
+          1,
+          row < 6 ? '#64748B' : row < 15 ? '#4A3222' : '#322116'
+        );
+      }
+      px(ctx, sx, topY + 26, shelter.width, 4, '#7F1D1D');
+      break;
+    }
+
+    case 'seawall_bunker': {
+      const topY = gy - shelter.height;
+      // Heavy sloped concrete coastal storm bunker roof & flanking masonry walls
+      px(ctx, sx - 4, topY, shelter.width + 8, 22, '#090C11');
+      px(ctx, sx - 2, topY + 2, shelter.width + 4, 18, '#283546');
+      px(ctx, sx - 2, topY + 2, shelter.width + 4, 3, '#64748B');
+      px(ctx, sx, topY + 22, 14, shelter.height - 22, '#1E293B');
+      px(ctx, sx + shelter.width - 14, topY + 22, 14, shelter.height - 22, '#1E293B');
+      break;
+    }
+
+    case 'ticket_booth': {
+      const topY = gy - shelter.height;
+      // Striped carnival ticket booth roof & counter frame
+      px(ctx, sx - 4, topY, shelter.width + 8, 18, '#090C11');
+      for (let rx = sx - 2; rx < sx + shelter.width + 2; rx += 12) {
+        px(ctx, rx, topY + 2, 6, 14, '#7C2D12');
+        px(ctx, rx + 6, topY + 2, 6, 14, '#334155');
+      }
+      px(ctx, sx + 2, topY + 18, 12, shelter.height - 18, '#262038');
+      px(ctx, sx + shelter.width - 14, topY + 18, 12, shelter.height - 18, '#262038');
+      break;
+    }
+
+    case 'carnival_tent': {
+      const mid = sx + Math.floor(shelter.width / 2);
+      for (let row = 18; row < shelter.height; row++) {
+        const t = (row - 18) / (shelter.height - 18);
+        const flap = Math.floor(34 * t);
+        px(ctx, mid - flap - 8, gy - shelter.height + row, 9, 1, '#090C11');
+        px(ctx, mid - flap - 7, gy - shelter.height + row, 8, 1, '#5B1E2E');
+        px(ctx, mid + flap - 1, gy - shelter.height + row, 9, 1, '#090C11');
+        px(ctx, mid + flap, gy - shelter.height + row, 7, 1, '#262B40');
+      }
       break;
     }
   }

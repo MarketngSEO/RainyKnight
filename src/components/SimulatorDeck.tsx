@@ -193,6 +193,8 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
                 { id: 'metro_overpass', label: 'Metro Overpass · Rain' },
                 { id: 'old_market', label: 'Old Market · Twilight' },
                 { id: 'hillside_station', label: 'Hillside Rail · Night' },
+                { id: 'neon_chinatown', label: 'Lantern Alley · Midnight' },
+                { id: 'botanical_greenhouse', label: 'Conservatory · Dawn' },
               ] as const
             ).map((opt) => (
               <button
@@ -218,6 +220,8 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
                 { id: 'iron_junction', label: 'Iron Junction · Depot' },
                 { id: 'pinewood_depot', label: 'Pinewood · Rail Shed' },
                 { id: 'subterranean_terminal', label: 'Subterranean · Metro' },
+                { id: 'coastal_lighthouse', label: 'Coastal Cove · Gale' },
+                { id: 'abandoned_amusement', label: 'Ghost Pier · Boardwalk' },
               ] as const
             ).map((opt) => (
               <button
@@ -225,7 +229,7 @@ export const SimulatorDeck: React.FC<SimulatorDeckProps> = ({
                 type="button"
                 onClick={() => onTownChange(opt.id)}
                 className={`min-h-[34px] rounded-md px-2 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                  opt.id === 'subterranean_terminal' ? 'col-span-2' : ''
+                  opt.id === 'abandoned_amusement' ? 'col-span-2' : ''
                 } ${
                   townId === opt.id
                     ? 'bg-slate-800 text-sky-300 shadow-sm'
